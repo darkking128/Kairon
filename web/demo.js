@@ -1,6 +1,8 @@
 // 試用模式：在這台裝置上扮演 Google，讓其他程式碼完全不必知道自己在試用。只實作管家用得到的部分。
 import { ymd, addDays, midnight } from './logic.js';
 
+// 不用 crypto.randomUUID：iOS 版的頁面不算安全來源，沒有這個功能
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 const load = () => JSON.parse(localStorage.getItem('demo'));
 const store = d => localStorage.setItem('demo', JSON.stringify(d));
 
@@ -8,8 +10,8 @@ export function startDemo() {
   const today = ymd(new Date());
   const due = n => addDays(today, n) + 'T00:00:00.000Z';
   const at = (n, t) => ({ dateTime: new Date(`${addDays(today, n)}T${t}`).toISOString() });
-  const task = (title, n, notes) => ({ id: crypto.randomUUID(), title, notes, status: 'needsAction', ...(n !== undefined && { due: due(n) }) });
-  const event = (summary, start, end, x) => ({ id: crypto.randomUUID(), summary, start, end, reminders: { useDefault: true }, ...x });
+  const task = (title, n, notes) => ({ id: newId(), title, notes, status: 'needsAction', ...(n !== undefined && { due: due(n) }) });
+  const event = (summary, start, end, x) => ({ id: newId(), summary, start, end, reminders: { useDefault: true }, ...x });
   store({
     tasks: [task('繳電話費', -1), task('交專題進度報告', 0, '附上第三章的圖表'), task('回覆房東訊息', 0), task('訂回家的車票', 2), task('買媽媽的生日禮物', 5), task('整理書桌')],
     events: [
@@ -65,13 +67,13 @@ export function demoApi(url, { method = 'GET', body, query = {} } = {}) {
     return { items: d.tasks.filter(t => (query.showCompleted ? t.completed >= query.completedMin : t.status !== 'completed')) };
   }
   if (method === 'POST') {
-    d[kind].push({ status: 'needsAction', ...body, id: crypto.randomUUID() });
+    d[kind].push({ status: 'needsAction', ...body, id: newId() });
   } else {
     let item = d[kind].find(x => x.id === id);
     if (!item) { // 重複行程的某一次：從系列抽出來變成單獨一筆
       const [series, day] = id.split('_'), e = d.events.find(x => x.id === series);
       if (!e) throw new Error('找不到這個項目，請重新整理。');
-      item = { ...instances(e, midnight(day), midnight(addDays(day, 1))).find(x => x.id === id), id: crypto.randomUUID() };
+      item = { ...instances(e, midnight(day), midnight(addDays(day, 1))).find(x => x.id === id), id: newId() };
       delete item.recurrence; delete item.recurringEventId; delete item.skip;
       (e.skip ||= []).push(day);
       d.events.push(item);
