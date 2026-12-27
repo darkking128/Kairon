@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>管家</AssemblyName>
+    <AssemblyName>Kairon</AssemblyName>
     <AssemblyTitle>Kairon</AssemblyTitle>
     <Product>Kairon</Product>
     <ApplicationIcon>butler.ico</ApplicationIcon>

@@ -1,9 +1,9 @@
-// 跟管家對話。AI 只能查詢、新增、修改、完成；刪除一律由使用者自己按。
+// 跟 Kairon 對話。AI 只能查詢、新增、修改、完成；刪除一律由使用者自己按。
 import { Anthropic, betaTool } from './vendor/anthropic.js';
 import * as G from './google.js';
 import { checkDay, splitWhen, toGoogleTimes, startOf, endOf, addDays, ymd, hm } from './logic.js';
 
-const SYSTEM = `你是使用者的私人管家 Kairon，負責管理他的待辦清單與行事曆。用台灣繁體中文回答，語氣親切俐落，通常一到三句話，不用 Markdown。
+const SYSTEM = `你是使用者的私人助理 Kairon，負責管理他的待辦清單與行事曆。用台灣繁體中文回答，語氣親切俐落，通常一到三句話，不用 Markdown。
 - 待辦只有日期，沒有時間。使用者要在特定時間被提醒，就新增行程，並設定 reminder_minutes（「三點提醒我」用 0）。
 - 相對日期（明天、下週三）以最近一則訊息開頭的現在時間推算。
 - 缺少的細節用合理的預設直接做，再告訴使用者你排了什麼時間。只有真的無法判斷時才問。

@@ -1,4 +1,4 @@
-/* 配色跟管家主畫面一致：中性灰加一個藍色 */
+/* 配色跟 Kairon 主畫面一致：中性灰加一個藍色 */
 :root { color-scheme: light; --bg:#fff; --side:#f8f8f9; --line:#dfdfe2; --text:#1d1d1f; --dim:#606064; --accent:#1f5fd6; --on:#fff; --sel:#dfe8fb; --hover:#f3f3f4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --bg:#1c1c1c; --side:#111; --line:#383838; --text:#ededed; --dim:#a8a8a8; --accent:#9dc0ff; --on:#0c2148; --sel:#2b3a55; --hover:#282828; } }
 :root[data-theme=dark] { color-scheme: dark; --bg:#1c1c1c; --side:#111; --line:#383838; --text:#ededed; --dim:#a8a8a8; --accent:#9dc0ff; --on:#0c2148; --sel:#2b3a55; --hover:#282828; }

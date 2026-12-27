@@ -1,4 +1,4 @@
-/* 中性黑白灰，只有一個藍色重點色；彩色留給標籤和日曆。每件今天的待辦是一顆鈕扣，辦完就扣上。楷體只用在管家說的話。 */
+/* 中性黑白灰，只有一個藍色重點色；彩色留給標籤和日曆。每件今天的待辦是一顆鈕扣，辦完就扣上。楷體只用在 Kairon 說的話。 */
 @font-face { font-family: Kai; src: url(kai.woff2) format("woff2"); font-display: swap; }
 :root {
   color-scheme: light dark;

@@ -11,7 +11,7 @@ let limit = 200, query = '', current = null, loadSeq = 0, viewSeq = 0, category 
 const checked = new Set();
 
 // ---- 和主程式溝通 ----
-// 這頁是管家主畫面裡的一格，主程式只聽最外層的訊息
+// 這頁是 Kairon 主畫面裡的一格，主程式只聽最外層的訊息
 const webview = parent.chrome.webview;
 const pending = new Map();
 let nextId = 0;
@@ -476,7 +476,7 @@ function folderMenu(e, f) {
 
 function toggle(key) { checked.has(key) ? checked.delete(key) : checked.add(key); renderList(); }
 
-// ---- 交給管家：打開新增視窗，標題裡的日期時間由管家辨識 ----
+// ---- 交給 Kairon：打開新增視窗，標題裡的日期時間由 Kairon 辨識 ----
 function toButler(key) {
   const r = thread(key)?.rows[0];
   if (r) parent.postMessage({ capture: { title: r.subject || `回覆 ${r.from}`, notes: `${r.from} <${r.fromAddr}> 的信，${new Date(r.date).toLocaleDateString('zh-TW')}` } }, location.origin);

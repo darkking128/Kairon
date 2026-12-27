@@ -3,7 +3,7 @@ import { host } from './host.js';
 import * as G from './google.js';
 import { checkDay, splitWhen, toGoogleTimes, eventsOn, startOf, endOf, addDays, ymd, hm, relDay } from './logic.js';
 
-const PROMPT = (now, history, text) => `你是使用者的私人管家 Kairon。使用者的話常常很短、不完整，請推測他想做什麼，找出這段話裡的每一件事。最後只輸出一個 JSON，不要其他文字，也不要用程式碼區塊。
+const PROMPT = (now, history, text) => `你是使用者的私人助理 Kairon。使用者的話常常很短、不完整，請推測他想做什麼，找出這段話裡的每一件事。最後只輸出一個 JSON，不要其他文字，也不要用程式碼區塊。
 現在是 ${ymd(now)}（星期${'日一二三四五六'[now.getDay()]}）${hm(now)}，時區 ${Intl.DateTimeFormat().resolvedOptions().timeZone}。「下週三」「明天」等相對日期請換算成實際日期。
 行程和待辦怎麼分：
 - 行程是「某個日子會發生、到時候要記得的事」：考試、上課、聚餐、續約或退訂的日子、繳費日、生日。日期超過兩週的事放行程。沒講時間就是整天。

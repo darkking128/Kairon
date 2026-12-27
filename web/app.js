@@ -418,7 +418,7 @@ document.querySelectorAll('dialog').forEach(d => {
   d.querySelector('.cancel').onclick = () => d.close();
 });
 
-// ---- 跟管家對話 ----
+// ---- 跟 Kairon 對話 ----
 // 電腦版用 Claude Code，手機版用自己的 API 金鑰
 const IDEAS = win ? ['今天有什麼行程？', '還有哪些待辦？', '下週三下午三點英文小考'] : ['今天還有什麼事？', '明天下午有空嗎？', '把逾期的待辦排到這週'];
 $('aiKeyRow').hidden = win;

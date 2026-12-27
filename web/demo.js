@@ -1,4 +1,4 @@
-// 試用模式：在這台裝置上扮演 Google，讓其他程式碼完全不必知道自己在試用。只實作管家用得到的部分。
+// 試用模式：在這台裝置上扮演 Google，讓其他程式碼完全不必知道自己在試用。只實作 Kairon 用得到的部分。
 import { ymd, addDays, midnight } from './logic.js';
 
 // 不用 crypto.randomUUID：iOS 版的頁面不算安全來源，沒有這個功能

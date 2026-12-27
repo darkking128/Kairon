@@ -2,7 +2,7 @@
 
 [![test](https://github.com/darkking128/Kairon/actions/workflows/test.yml/badge.svg)](https://github.com/darkking128/Kairon/actions/workflows/test.yml)
 
-您的日常管家：待辦、行事曆、信件和提醒放在一起，Windows、iPhone 和瀏覽器都能用。
+您的日常幫手：待辦、行事曆、信件和提醒放在一起，Windows、iPhone 和瀏覽器都能用。
 
 ![電腦版](web/screen-pc.png)
 
@@ -29,10 +29,10 @@
 需要 [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。
 
 ```powershell
-dotnet publish 管家.csproj -c Release -o 程式
+dotnet publish Kairon.csproj -c Release -o 程式
 ```
 
-打開 `程式\管家.exe`。帳號、草稿、設定都在 `程式\data\`，密碼和 Google 登入用 Windows DPAPI 加密，換電腦要重新登入。更新前要先從系統匣結束 Kairon。
+打開 `程式\Kairon.exe`。帳號、草稿、設定都在 `程式\data\`，密碼和 Google 登入用 Windows DPAPI 加密，換電腦要重新登入。更新前要先從系統匣結束 Kairon。
 
 「交代」會呼叫電腦上的 [Claude Code](https://code.claude.com/docs)，用量算在您的 Claude 帳號。先安裝並執行一次 `claude auth login`。Claude 只負責聽懂和上網查，不能讀檔案或執行指令。行程和待辦由 Kairon 寫進 Google，刪除一律由您自己按。
 

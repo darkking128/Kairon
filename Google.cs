@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-// 管家的 Google 登入。Google 不准在內嵌視窗登入，所以開系統瀏覽器，再由本機網址接回授權碼（PKCE）
+// Kairon 的 Google 登入。Google 不准在內嵌視窗登入，所以開系統瀏覽器，再由本機網址接回授權碼（PKCE）
 static class GoogleLogin
 {
     static readonly string[] Scopes = ["https://www.googleapis.com/auth/tasks", "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.calendarlist.readonly"];
