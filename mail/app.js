@@ -554,7 +554,7 @@ function mailDocument(b, images) {
   const blank = images ? '' : `img[src^="http" i],img[src^="//"]{content:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><rect width='100%' height='100%' fill='%23eeeeee'/></svg>")}`;
   // break-word 和固定的圖片上限：不讓表格欄位被壓到一個字母寬。最後一條讓設了 height:100% 的信也量得到高度
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${images ? ' https: http:' : ''}">
-<style>body{margin:12px;font:14px/1.5 "Segoe UI","Microsoft JhengHei",sans-serif;color:#111;overflow-wrap:break-word}img{max-width:calc(100vw - 24px);height:auto}html,body{height:auto!important;min-height:0!important;overflow-y:visible!important}${blank}.butler-dark :is(img,video){filter:invert(1) hue-rotate(180deg)}</style>${body}`;
+<style>body{margin:12px;font:14px/1.5 "Segoe UI","Microsoft JhengHei",sans-serif;color:#111;overflow-wrap:break-word}img{max-width:calc(100vw - 24px);height:auto}html:root,html:root>body{height:auto!important;min-height:0!important;overflow:visible!important}${blank}.butler-dark :is(img,video){filter:invert(1) hue-rotate(180deg)}</style>${body}`;
 }
 
 function renderBody(b, ref) {
@@ -570,8 +570,12 @@ function renderBody(b, ref) {
     d.ready = true;
     paint(frame);
     // 信件自己的深色樣式會跟反相打架，一律用淺色版
-    for (const sheet of d.styleSheets) for (let i = sheet.cssRules.length; i--;)
-      if (/prefers-color-scheme:\s*dark/.test(sheet.cssRules[i].media?.mediaText)) sheet.deleteRule(i);
+    for (const sheet of d.styleSheets) {
+      try {
+        for (let i = sheet.cssRules.length; i--;)
+          if (/prefers-color-scheme:\s*dark/.test(sheet.cssRules[i].media?.mediaText)) sheet.deleteRule(i);
+      } catch { /* 被安全政策擋下的外部樣式表（Google 信常連字型）讀不到，跳過就好 */ }
+    }
     fit = () => {
       const page = d.documentElement;
       frame.style.height = '0';
