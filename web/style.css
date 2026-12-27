@@ -482,3 +482,21 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   #sheet:has([name=kind][value=event]:checked) :is(.segments, .title, #calField .chips, .field) { margin-bottom: .4rem; }
   .ends label, .often label { margin-bottom: .4rem; }
 }
+
+/* 時間滾輪只給手機；電腦有自己的時間清單 */
+@media (min-width: 60rem) { .timeButton, #wheel { display: none; } }
+@media (max-width: 59.99rem) {
+  .ends input[type=time] { display: none; }
+  .kb #eventFields .pair > label > .timeButton { flex: 1; margin: 0; }
+  .timeButton { display: block; width: 100%; min-width: 0; margin-top: .25rem; border-radius: 10px; font-variant-numeric: tabular-nums; }
+  #wheel:not([hidden]) { margin-bottom: .75rem; scroll-margin-bottom: 6rem; }
+  .wheelHead { display: flex; gap: 1.25rem; align-items: center; min-height: 2.5rem; }
+  .wheelHead b { margin-right: auto; }
+  .wheels { position: relative; display: flex; justify-content: center; align-items: center; gap: 1rem; }
+  .wheels::before { content: ""; position: absolute; inset: 80px 0 auto; height: 40px; border-radius: 99px; background: var(--hover); } /* 中間那一列 */
+  .wheels span { position: relative; font-size: 1.5rem; }
+  .wheel { position: relative; width: 6rem; height: 200px; padding-block: 80px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y;
+    mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+  .wheel button { display: block; width: 100%; height: 40px; min-height: 0; padding: 0; border: 0; background: none; font-size: 1.5rem; font-variant-numeric: tabular-nums; scroll-snap-align: center; }
+  .wheel button:active { scale: 1; }
+}

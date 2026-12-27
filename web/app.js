@@ -74,7 +74,7 @@ if (!win && window.visualViewport) {
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   // 鍵盤打開、表單本身不用捲的時候，上下滑什麼都不動（標籤那排仍可左右滑）
   addEventListener('touchmove', e => {
-    if (heldAt === null || !root.classList.contains('kb') || e.target.closest('.chips, textarea')) return;
+    if (heldAt === null || !root.classList.contains('kb') || e.target.closest('.chips, textarea, .wheel')) return;
     const box = e.target.closest('dialog');
     if (!box || box.scrollHeight <= box.clientHeight + 1) e.preventDefault();
   }, { passive: false });
@@ -486,6 +486,51 @@ for (const [id, n] of [['pickPrev', -1], ['pickNext', 1]]) $(id).onclick = () =>
   paintWhen();
 };
 
+// 手機的時間用滾輪選（仿 iPhone）。值一樣放在原本的時間欄位裡
+const WHEEL_ROW = 40; // 要和 style.css 的 .wheel button 高度一樣
+let wheelFor = '', wheelTimer = 0;
+const wheels = [$('wheelHour'), $('wheelMinute')];
+wheels.forEach((col, i) => {
+  col.append(...Array.from({ length: i ? 60 : 24 }, (_, n) => h('button', { onclick: () => col.scrollTo({ top: n * WHEEL_ROW, behavior: calm.matches ? 'auto' : 'smooth' }) }, String(n).padStart(2, '0'))));
+  col.onscroll = () => { clearTimeout(wheelTimer); wheelTimer = setTimeout(readWheel, 120); };
+});
+const spun = col => Math.max(0, Math.min(col.children.length - 1, Math.round(col.scrollTop / WHEEL_ROW)));
+function readWheel() {
+  if (!wheelFor) return;
+  const value = wheels.map(c => String(spun(c)).padStart(2, '0')).join(':');
+  if (value !== f[wheelFor].value) setWhen({ [wheelFor]: value });
+}
+function openWheel(name) {
+  if (wheelFor === name) return closeWheel();
+  closeWheel();
+  document.activeElement?.blur(); // 收起鍵盤
+  root.classList.remove('kb'); // 表單先回到原位，下面才量得準要捲多少
+  const start = f.startTime.value, value = f[name].value
+    || (name === 'endTime' && start ? hm(new Date(+new Date(`2000-01-01T${start}`) + 3600000)) : `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`);
+  wheelFor = name;
+  $('wheel').hidden = false;
+  $('wheelName').textContent = L(name === 'startTime' ? '開始時間' : '結束時間');
+  value.split(':').forEach((n, i) => { wheels[i].scrollTop = n * WHEEL_ROW; });
+  setWhen({ [name]: value });
+  $('wheel').scrollIntoView({ block: 'center' });
+}
+function closeWheel() {
+  clearTimeout(wheelTimer);
+  readWheel(); // 還在滑就按完成，也要記到
+  wheelFor = '';
+  $('wheel').hidden = true;
+}
+for (const name of ['startTime', 'endTime']) {
+  const button = h('button', { className: 'timeButton', id: name + 'Button', ariaLabel: L(name === 'startTime' ? '開始時間' : '結束時間'), onclick: () => openWheel(name) });
+  f[name].after(button);
+}
+$('wheelDone').onclick = closeWheel;
+$('wheelClear').onclick = () => {
+  const name = wheelFor;
+  clearTimeout(wheelTimer); wheelFor = ''; $('wheel').hidden = true;
+  setWhen(name === 'startTime' ? { startTime: '', endTime: '' } : { endTime: '' });
+};
+
 function showKind() {
   const event = f.kind.value === 'event';
   $('todoFields').hidden = $('todoFields').disabled = event;
@@ -495,6 +540,10 @@ function showKind() {
   $('heard').lastElementChild.hidden = !heard || lost;
   $('heard').firstElementChild.textContent = !heard ? '' : lost ? L('待辦只記日期。要準時提醒，請選行程。')
     : L`會記成「${heard.title}${event ? leftover() : ''}」` + (heard.date ? `${L('，')}${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
+  for (const name of ['startTime', 'endTime']) if ($(name + 'Button')) {
+    $(name + 'Button').textContent = f[name].value || '--:--';
+    $(name + 'Button').ariaLabel = `${L(name === 'startTime' ? '開始時間' : '結束時間')} ${f[name].value}`;
+  }
   paintWhen();
 }
 function listen() {
@@ -540,7 +589,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   $('sheetTitle').textContent = item ? (event ? L('修改行程') : L('修改待辦')) : L('要記下什麼？');
   if (event) for (const k in before) f[k].value = before[k];
   else if (item) { f.due.value = item.due; f.notes.value = item.notes; }
-  paintedFor = ''; choosingEnd = false;
+  paintedFor = ''; choosingEnd = false; wheelFor = ''; $('wheel').hidden = true;
   if (item) { showKind(); showChips(); } else listen();
 
   const error = form.querySelector('.error'), del = form.querySelector('.delete');
@@ -838,7 +887,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.16i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.17i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

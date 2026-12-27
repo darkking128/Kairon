@@ -3,6 +3,9 @@
 {
   const EN = typeof document !== 'undefined' && !/^zh/i.test(navigator.language);
   const DICT = {
+  "清除": "Clear",
+  "時": "Hour",
+  "分": "Minute",
   "跨日": "Multi-day",
   "請點結束的那一天": "pick the end day",
   "逾期": "Overdue",
