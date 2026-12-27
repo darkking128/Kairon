@@ -14,7 +14,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <DefaultItemExcludes>$(DefaultItemExcludes);程式\**;舊版LiteMail\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);程式\**</DefaultItemExcludes>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
   <ItemGroup>

@@ -54,17 +54,6 @@ Open `程式\Kairon.exe`. Accounts, drafts and settings are kept in `程式\data
 
 The assistant runs [Claude Code](https://code.claude.com/docs) on your computer, and usage counts toward your Claude account. Install it and run `claude auth login` once first. Claude only interprets what you say and searches the web; it cannot read files or run commands. Kairon itself writes events and to-dos to Google, and only you can press delete.
 
-## iPhone and iPad
-
-`ios\` is an [xtool](https://github.com/xtool-org/xtool) project, so you can build it without a Mac. This is an early version. Every update is tested in a simulator to check that it opens.
-
-1. Install xtool by following [its instructions](https://xtool.sh/documentation/xtooldocs/installation-linux). On Windows you need WSL, and you have to download `Xcode.xip` from Apple yourself.
-2. Connect your iPhone and run `xtool dev` in `ios/`.
-
-Apps signed with a free Apple ID have to be reinstalled after seven days.
-
-The first time you sign in, you are asked to paste a Google client ID of the iOS type. See below for how to get one.
-
 ## Browser
 
 On iPhone, the web version is recommended for now: open <https://darkking128.github.io/Kairon/> in Safari and choose Add to Home Screen from the Share menu. Web version numbers look like `v0.X.Xi`. Google sign-in there is still in testing, so only accounts on the test list can sign in. Everyone else can press 「不登入，先試用」 (try it without signing in) or host a copy with their own client ID, as described below. A web page can't provide Home Screen widgets, but the Google Tasks and Google Calendar widgets show the same content.
@@ -86,7 +75,6 @@ This is free. Use the Google account you want to sync.
 | For | Type | Next |
 |---|---|---|
 | Windows | Desktop app | Download the JSON file and choose it the first time you sign in |
-| iPhone, iPad | iOS | Enter `io.github.darkking128.kairon` as the bundle ID and copy the client ID |
 | Browser | Web application | Enter the site's address under Authorized redirect URIs, including the final `/` |
 
 When you sign in, Google says it hasn't verified this app. That is because the client is one you created yourself. Continue, then tick both the Tasks and the Calendar permissions.

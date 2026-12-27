@@ -1,7 +1,0 @@
-version: 1
-bundleID: io.github.darkking128.kairon
-infoPath: Info.plist
-iconPath: Resources/AppIcon.png
-# 畫面和電腦版、網頁版共用同一份
-resources:
-- ../web

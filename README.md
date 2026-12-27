@@ -54,17 +54,6 @@ dotnet publish Kairon.csproj -c Release -o 程式
 
 「交代」會呼叫電腦上的 [Claude Code](https://code.claude.com/docs)，用量算在您的 Claude 帳號。先安裝並執行一次 `claude auth login`。Claude 只負責聽懂和上網查，不能讀檔案或執行指令。行程和待辦由 Kairon 寫進 Google，刪除一律由您自己按。
 
-## iPhone 和 iPad
-
-`ios\` 是 [xtool](https://github.com/xtool-org/xtool) 專案，不用 Mac 也能建置。目前是早期版本，每次更新都會在模擬器上測試能否開啟。
-
-1. 照 [xtool 的安裝說明](https://xtool.sh/documentation/xtooldocs/installation-linux)裝好。Windows 要用 WSL，另外要自己到 Apple 下載 `Xcode.xip`。
-2. 接上 iPhone，在 `ios/` 執行 `xtool dev`。
-
-免費的 Apple ID 簽署的 App 七天後要重新安裝。
-
-第一次登入時會請您貼上 iOS 類型的 Google 用戶端 ID，申請方法在下面。
-
 ## 瀏覽器
 
 iPhone 目前建議用網頁版：<https://darkking128.github.io/Kairon/>，用 Safari 打開，按分享裡的「加入主畫面」。網頁版版號是 `v0.X.Xi`。目前 Google 登入還在測試階段，只有加入測試名單的帳號能登入；其他人可以按「不登入，先試用」，或照下面的方法用自己的用戶端 ID 架一份。主畫面小工具網頁做不到，可以裝 Google Tasks 和 Google 日曆的小工具，內容是同一份。
@@ -86,7 +75,6 @@ iPhone 目前建議用網頁版：<https://darkking128.github.io/Kairon/>，用 
 | 用在 | 類型 | 接下來 |
 |---|---|---|
 | Windows | 電腦版應用程式 | 下載 JSON 檔，第一次登入時選它 |
-| iPhone、iPad | iOS | 軟體包 ID 填 `io.github.darkking128.kairon`，複製用戶端 ID |
 | 瀏覽器 | 網頁應用程式 | 「已授權的重新導向 URI」填網站網址，結尾的 `/` 不能少 |
 
 登入時會出現「Google 尚未驗證這個應用程式」，因為這是您自己申請的用戶端。繼續之後，把待辦和日曆的權限都勾選。

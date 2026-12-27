@@ -7,7 +7,6 @@
 - `web\`：主畫面，三種版本共用。測試：在 `web\` 執行 `node --test`
 - `mail\`：信件的畫面，只有 Windows 版用到。
 - `*.cs`：Windows 外殼、信件和登入。
-- `ios\`：iOS 外殼和登入。
 - 信件測試：
   1. 下載 GreenMail standalone 1.6.15，帶 `-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.users=me:secret@test.local` 啟動。
   2. `python -I test\seed.py` 塞測試信。
@@ -16,7 +15,7 @@
 - `web\kai.woff2` 只留介面用到的字。介面的標題多了新字，就要重新產生，否則該字會變成別的字體。
 - 找不到 `claude` 指令時，可以用環境變數 `KAIRON_CLAUDE` 指定完整路徑。
 
-還沒做：Outlook.com 和 Microsoft 365 登入、排程寄送、過濾規則、範本、開機啟動、iOS 的信件和本機通知。
+還沒做：Outlook.com 和 Microsoft 365 登入、排程寄送、過濾規則、範本、開機啟動。
 
 不要把 `程式\data\`、Google 用戶端 JSON 檔或任何金鑰放進提交、issue 或截圖。
 
@@ -27,7 +26,6 @@ Found a problem or have an idea? Please open an [issue](https://github.com/darkk
 - `web\`: the main interface, shared by all three versions. To test it, run `node --test` in `web\`.
 - `mail\`: the mail interface, used only on Windows.
 - `*.cs`: the Windows shell, mail and sign-in.
-- `ios\`: the iOS shell and sign-in.
 - Mail tests:
   1. Download GreenMail standalone 1.6.15 and start it with `-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.users=me:secret@test.local`.
   2. Run `python -I test\seed.py` to add test messages.
@@ -36,6 +34,6 @@ Found a problem or have an idea? Please open an [issue](https://github.com/darkk
 - `web\kai.woff2` contains only the characters the interface uses. If a heading gets a new character, regenerate the font, or that character falls back to another font.
 - If the `claude` command can't be found, set the environment variable `KAIRON_CLAUDE` to its full path.
 
-Not done yet: signing in to Outlook.com and Microsoft 365, scheduled sending, filter rules, templates, starting with Windows, and mail and local notifications on iOS.
+Not done yet: signing in to Outlook.com and Microsoft 365, scheduled sending, filter rules, templates, starting with Windows.
 
 Never put `程式\data\`, a Google client JSON file or any key in a commit, an issue or a screenshot.

@@ -2,7 +2,6 @@
 /程式/
 data/
 *.json
-/舊版LiteMail/
 bin/
 obj/
 .DS_Store
