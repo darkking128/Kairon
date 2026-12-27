@@ -129,27 +129,33 @@ function todoGroups(names, empty, list = data.todos) {
   ]);
 }
 const empty = (title, text) => h('div', { className: 'empty' }, h('b', {}, title), text);
-// 一張卡一個標籤（急件最前面）。有好幾個標籤的待辦只出現在第一張，才不會有兩個同樣的勾
-function tagCards(g) {
-  const open = Object.values(g).slice(0, 5).flat(), placed = new Set();
-  const card = (name, list, tag) => h('section', { className: 'tagCard' },
-    h('h3', { style: tag ? color(tagColor(tag)) : '' }, name, h('span', {}, String(list.length))),
-    h('ul', {}, ...list.map(t => {
-      const li = todoRow(t);
-      li.querySelectorAll('.tags i').forEach(i => { if (i.textContent === tagLabel(tag)) i.remove(); });
-      return li;
-    })));
-  const cards = [];
-  for (const tag of tagNames()) {
-    const list = open.filter(t => !placed.has(t) && t.tags.includes(tag));
-    list.forEach(t => placed.add(t));
-    if (list.length) cards.push(card(tagLabel(tag), list, tag));
-  }
-  const rest = open.filter(t => !placed.has(t));
-  if (rest.length) cards.push(card(L('沒有標籤'), rest));
+// 手機的待辦頁：今天（含逾期）放在大卡，中間點標籤篩選，下面是之後的事
+const TAG_ICONS = [[/作業|功課|報告|考試|課|homework|study/i, 'book'], [/買|購|shop|buy/i, 'bag']];
+function bigToday(g) {
+  const open = Object.values(g).slice(0, 5).flat(), tagged = t => open.filter(x => x.tags.includes(t)).length;
+  if (!tagged(tagFilter)) tagFilter = ''; // 這個標籤的事都辦完了
+  const rows = (...names) => names.flatMap(n => g[n]).filter(t => !tagFilter || t.tags.includes(tagFilter)).map(t => todoRow(t));
+  const today = rows('逾期', '今天'), later = rows('一週內', '之後', '沒有日期');
+  const tile = (tag, name, count) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const icon = !tag ? 'tray' : tag === URGENT ? 'bang' : TAG_ICONS.find(([re]) => re.test(tag))?.[1];
+    if (icon) svg.innerHTML = `<use href="#i-${icon}"/>`;
+    return h('button', { className: 'tile', style: tag ? color(tagColor(tag)) : '', ariaPressed: String(tag === tagFilter), ariaLabel: `${name} ${count}`, onclick: () => {
+      tagFilter = tag === tagFilter ? '' : tag;
+      render();
+      $('todos').querySelector('.tile[aria-pressed=true]').focus({ preventScroll: true });
+    } }, h('span', {}, icon ? svg : [...tag][0]), name, h('em', {}, String(count)));
+  };
+  const tags = tagNames().filter(tagged);
   return [
-    g.逾期.length && h('h3', { className: 'group late' }, L`逾期 ${g.逾期.length} 件`, h('button', { className: 'link', onclick: e => moveLate(g.逾期, e.target) }, L('全部改到今天'))),
-    ...(cards.length ? cards : [empty(L('沒有待辦'), L('按「新增」，輸入「週五交作業 #作業」試試看。'))]),
+    h('section', { className: 'bigToday' },
+      h('h2', {}, L('今天'), today.length && h('span', {}, L`剩 ${today.length} 件`)),
+      today.length ? h('ul', {}, ...today) : h('p', {}, L('今天沒有要辦的事')),
+      g.逾期.length && !tagFilter && h('button', { className: 'link', onclick: e => moveLate(g.逾期, e.target) }, L('逾期的全部改到今天'))),
+    tags.length && h('div', { className: 'tiles', role: 'group', ariaLabel: L('只看這個標籤') }, ...tags.map(t => tile(t, tagLabel(t), tagged(t))), tile('', L('全部'), open.length)),
+    later.length && h('h2', {}, L('之後')),
+    later.length && h('ul', {}, ...later),
+    !open.length && empty(L('沒有待辦'), L('按「新增」，輸入「週五交作業 #作業」試試看。')),
     ...(g.今天完成.length ? todoGroups(['今天完成']) : []),
   ].filter(Boolean);
 }
@@ -222,7 +228,11 @@ function render() {
   const pick = t => () => { tagFilter = t; render(); [...$('tagBar').children].find(b => b.ariaPressed === 'true').focus(); };
   $('tagBar').replaceChildren(chip(L('全部'), '', !tagFilter, pick('')), ...names.map(t => chip(`${tagLabel(t)} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
     h('button', { className: 'link', onclick: openTags }, L('管理標籤')));
-  if (phone) { tagFilter = ''; $('todos').replaceChildren(...tagCards(g)); }
+  if (phone) {
+    const x = $('todos').querySelector('.tiles')?.scrollLeft || 0;
+    $('todos').replaceChildren(...bigToday(g));
+    $('todos').querySelector('.tiles')?.scrollTo(x, 0);
+  }
   else { // 電腦分三欄：逾期和今天、接下來、沒有日期
     const list = tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos;
     const column = (names, title) => h('div', { className: 'col' }, ...todoGroups(names, h('div', {}, h('h3', { className: 'group' }, title), h('p', { className: 'hint' }, L('沒有待辦'))), list));
@@ -888,7 +898,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.21i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.22i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

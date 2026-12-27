@@ -259,7 +259,7 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 [data-view=butler] #toast { bottom: auto; top: 5rem; }
 
 @media (max-width: 59.99rem) { #notice:not([hidden]) ~ section header { padding-top: .75rem; } }
-/* 手機：一週是清單，待辦依標籤分卡（電腦版不套用） */
+/* 手機：一週是清單，待辦是今天大卡（電腦版不套用） */
 @media (max-width: 59.99rem) {
   #tagBar { display: none; }
   #agenda .day { display: block; padding: 1rem 0 .5rem; }
@@ -274,12 +274,6 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   #agenda .done { width: 3.2rem; }
   #agenda .todo .item { font-size: 1.18rem; }
   #agenda > .quiet { padding: .9rem 0; }
-  .tagCard { --tile: color-mix(in srgb, var(--ink) 6%, var(--paper)); margin-bottom: .85rem; padding: .6rem .75rem .25rem; border-radius: 16px; background: var(--tile); }
-  .tagCard h3 { display: flex; justify-content: space-between; margin: .25rem .5rem; font-size: 1.05rem; color: color-mix(in srgb, var(--c, var(--ink)) 60%, var(--ink)); }
-  .tagCard h3 span { font-weight: 400; color: var(--soft); }
-  .tagCard .todo:last-child { border: 0; }
-  .tagCard .todo > .slide { background: var(--tile); }
-  .tagCard .item { font-size: 1.1rem; }
   /* iOS 的日期欄有自己的最小寬度，會超出表單 */
   input:is([type=date], [type=time]) { display: block; min-width: 0; appearance: none; -webkit-appearance: none; }
   /* 鍵盤打開時：表單整個留在鍵盤上方，間距收緊，按鈕一直看得到 */
@@ -521,3 +515,26 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 @media (max-width: 59.99rem) { #v-today header { background: none; color: inherit; padding: env(safe-area-inset-top) var(--pad) 0; margin-bottom: 0; } }
 /* 手機先不放「交代」（要放回來：拿掉這段和 route() 的條件）。行事曆佔兩格，讓 ＋ 留在正中間 */
 @media (max-width: 59.99rem) { nav a[href="#butler"], #aiKeyRow { display: none; } nav a[href="#calendar"] { flex: 2; } }
+/* 手機的待辦頁：今天的大卡固定用深色，淺色模式也一樣 */
+@media (max-width: 59.99rem) {
+  :root { --paper: light-dark(#fff, #000); --card: light-dark(#fff, #1c1c1e); }
+  #v-todos { padding-top: calc(env(safe-area-inset-top) + .75rem); }
+  #v-todos header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  #todos .item { font-size: 1.1rem; }
+  #todos > h2 { margin: 1.4rem 0 .1rem; font-size: 1.3rem; }
+  #todos .tags i { padding: 0; margin-right: .3rem; background: none; color: var(--soft); }
+  #todos .todo:last-child { border: 0; }
+  #todos .todo.urgent .slide { box-shadow: none; }
+  #todos .done { justify-items: start; }
+  .bigToday { color-scheme: dark; --paper: #27323d; --line: #ffffff2e; --hover: #33414e; --ring: #fff; --soft: #c3ccd5; --primary: #9fb6cc; --accent: #c5d8ea; color: #fff; background: var(--paper); border-radius: 26px; padding: 1rem 1.1rem .5rem; margin: 0 -.4rem; }
+  .bigToday h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 1.5rem; }
+  .bigToday h2 span { font-size: 1rem; font-weight: 400; }
+  .bigToday > p { padding: .5rem 0 .75rem; color: var(--soft); }
+  .bigToday > .link { min-height: 2.75rem; }
+  .tiles { display: flex; gap: .25rem; margin: 1rem calc(var(--pad) * -1) 0; padding: .5rem calc(var(--pad) - .4rem) 0; overflow-x: auto; scrollbar-width: none; }
+  .tile { position: relative; flex: 1 0 5rem; min-width: 0; max-width: 6.5rem; display: grid; justify-items: center; gap: .3rem; padding: 0 0 .3rem; border: 0; border-radius: 14px; background: none; font-size: .85rem; overflow-wrap: anywhere; }
+  .tile > span { width: 3.75rem; height: 3.75rem; display: grid; place-items: center; border-radius: 15px; background: var(--c, #636366); color: #fff; font-size: 1.6rem; font-weight: 600; }
+  .tile svg { width: 1.9rem; height: 1.9rem; stroke-width: 2; }
+  .tile em { position: absolute; top: -.4rem; left: calc(50% + 1.1rem); min-width: 1.4rem; padding: 0 .35rem; line-height: 1.4rem; border-radius: 99px; background: #d92d20; color: #fff; font-style: normal; font-weight: 600; font-size: .8rem; }
+  .tiles:not(:has(.tile:last-child[aria-pressed=true])) .tile[aria-pressed=false] { opacity: .45; }
+}
