@@ -99,7 +99,7 @@ public sealed class Mailbox(Account account) : IDisposable
     {
         var all = await AllFolders(StatusItems.Unread);
         string[] order = ["inbox", "starred", "important", "sent", "drafts", "archive", "all", "junk", "trash", ""];
-        var list = all.Select(x => new FolderInfo(x.F.FullName, x.Role == "inbox" ? "收件匣" : x.F.Name, x.Role, x.F.Unread))
+        var list = all.Select(x => new FolderInfo(x.F.FullName, x.Role == "inbox" ? Lang.T("收件匣", "Inbox") : x.F.Name, x.Role, x.F.Unread))
             .OrderBy(x => Array.IndexOf(order, x.Role)).ThenBy(x => x.Name, StringComparer.CurrentCulture).ToList();
         Store.Write(Path.Combine(Store.CacheDir(Account.Id), "folders.json"), JsonSerializer.Serialize(list, Store.Json));
         return list;
@@ -236,9 +236,9 @@ public sealed class Mailbox(Account account) : IDisposable
 
     public static string FileName(MimePart p)
     {
-        var name = Path.GetFileName((p.FileName ?? "附件").Replace('\\', '/'));
+        var name = Path.GetFileName((p.FileName ?? Lang.T("附件", "attachment")).Replace('\\', '/'));
         foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return name.Trim(' ', '.') is { Length: > 0 } ok ? ok : "附件";
+        return name.Trim(' ', '.') is { Length: > 0 } ok ? ok : Lang.T("附件", "attachment");
     }
 
     static List<UniqueId> Ids(IMailFolder f, uint[] uids) => uids.Select(u => new UniqueId(f.UidValidity, u)).ToList();
@@ -262,7 +262,7 @@ public sealed class Mailbox(Account account) : IDisposable
             "trash" => Find("trash"),
             "junk" => Find("junk"),
             _ => await imap.GetFolderAsync(target!),
-        } ?? throw new InvalidOperationException(action == "archive" ? "這個信箱沒有封存資料夾" : "找不到目的資料夾，信件沒有動");
+        } ?? throw new InvalidOperationException(action == "archive" ? Lang.T("這個信箱沒有封存資料夾", "This mailbox has no archive folder") : Lang.T("找不到目的資料夾，信件沒有動", "Destination folder not found; nothing was moved"));
         var f = await Open(folder, FolderAccess.ReadWrite);
         if (dest.FullName == f.FullName)
         {
@@ -279,14 +279,14 @@ public sealed class Mailbox(Account account) : IDisposable
     // Gmail 標籤；其他信箱沒有標籤，介面上改用資料夾
     public Task<bool> Label(string folder, uint[] uids, string label, bool on) => Run(async () =>
     {
-        if (!IsGmail) throw new InvalidOperationException("只有 Gmail 支援標籤");
+        if (!IsGmail) throw new InvalidOperationException(Lang.T("只有 Gmail 支援標籤", "Only Gmail supports labels"));
         var f = await Open(folder, FolderAccess.ReadWrite);
         await f.StoreAsync(Ids(f, uids), new StoreLabelsRequest(on ? StoreAction.Add : StoreAction.Remove, [label]) { Silent = true });
         return true;
     });
 
     static string CleanName(string name) =>
-        name.Trim() is { Length: > 0 and <= 200 } n ? n : throw new InvalidOperationException("名稱不能空白");
+        name.Trim() is { Length: > 0 and <= 200 } n ? n : throw new InvalidOperationException(Lang.T("名稱不能空白", "Name can't be empty"));
 
     public Task<bool> CreateFolder(string name) => Run(async () =>
     {
@@ -307,12 +307,12 @@ public sealed class Mailbox(Account account) : IDisposable
     {
         var all = await AllFolders();
         var target = all.FirstOrDefault(x => x.F.FullName == path);
-        if (target.F == null || target.Role != "") throw new InvalidOperationException("這個資料夾不能刪");
+        if (target.F == null || target.Role != "") throw new InvalidOperationException(Lang.T("這個資料夾不能刪", "This folder can't be deleted"));
         var f = target.F;
         if (!IsGmail)
         {
             await f.StatusAsync(StatusItems.Count);
-            if (f.Count > 0) throw new InvalidOperationException("資料夾裡還有信，先移走再刪");
+            if (f.Count > 0) throw new InvalidOperationException(Lang.T("資料夾裡還有信，先移走再刪", "The folder still has mail; move it out first"));
         }
         await f.DeleteAsync();
         return true;

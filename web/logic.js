@@ -1,5 +1,7 @@
 // 純計算，不碰畫面與網路。測試：node --test
 
+import './i18n.js';
+
 const pad = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -59,19 +61,19 @@ export function dueReminders(events, from, to) {
 
 export function greeting(now, events, todos) {
   const h = now.getHours(), today = ymd(now);
-  const hello = h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '下午好' : '晚上好';
+  const hello = h < 5 ? L('夜深了') : h < 11 ? L('早安') : h < 14 ? L('午安') : h < 18 ? L('下午好') : L('晚上好');
   const day = eventsOn(events, today);
   const g = groupTodos(todos, today);
   const due = g.今天.length + g.逾期.length;
   const done = g.今天完成.length;
   const only = day.length === 1 && !day[0].allDay && ymd(startOf(day[0])) === today && endOf(day[0]) > now && startOf(day[0]).getHours();
   if (typeof only === 'number') {
-    const part = only < 5 ? '凌晨' : only < 11 ? '早上' : only < 14 ? '中午' : only < 17 ? '下午' : only < 19 ? '傍晚' : '晚上';
-    return `${hello}。今天${part}有 1 個行程，${due ? `還有 ${due} 件待辦要處理` : '其他時間都空著'}。`;
+    const part = only < 5 ? L('凌晨') : only < 11 ? L('早上') : only < 14 ? L('中午') : only < 17 ? L('下午') : only < 19 ? L('傍晚') : L('晚上');
+    return L`${hello}。今天${part}有 1 個行程，${due ? L`還有 ${due} 件待辦要處理` : '其他時間都空著'}。`;
   }
-  const parts = [day.length && `今天有 ${day.length} 個行程`,
-    due && `${day.length ? '' : '今天有 '}${due} 件待辦要處理${g.逾期.length ? `，其中 ${g.逾期.length} 件已逾期` : ''}`].filter(Boolean);
-  return `${hello}。${parts.length ? parts.join('，') : done ? '今天的事都辦完了' : '今天沒有安排'}。`;
+  const parts = [day.length && L`今天有 ${day.length} 個行程`,
+    due && L`${day.length ? '' : L('今天有 ')}${due} 件待辦要處理${g.逾期.length ? L`，其中 ${g.逾期.length} 件已逾期` : ''}`].filter(Boolean);
+  return `${hello}${L('。')}${parts.length ? parts.join(L('，')) : done ? L('今天的事都辦完了') : L('今天沒有安排')}${L('。')}`;
 }
 
 // 今天起七天。今天一定自成一列，其他空的日子把連著的併成一組。
@@ -88,40 +90,40 @@ export function weekRows(today, busy) {
 
 // 表單的四個欄位轉成 Google 日曆格式。兩個時間都空白就是整天。
 export function toGoogleTimes({ startDate, startTime, endDate, endTime }) {
-  if (!startDate) throw new Error('請選擇開始日期');
+  if (!startDate) throw new Error(L('請選擇開始日期'));
   endDate ||= startDate;
   if (!startTime && !endTime) {
-    if (endDate < startDate) throw new Error('結束日期不能早於開始日期');
+    if (endDate < startDate) throw new Error(L('結束日期不能早於開始日期'));
     return { start: { date: startDate }, end: { date: addDays(endDate, 1) } }; // Google 的整天行程，結束日不包含在內
   }
-  if (!startTime) throw new Error('請填開始時間，或把兩個時間都清空變成整天');
+  if (!startTime) throw new Error(L('請填開始時間，或把兩個時間都清空變成整天'));
   const start = new Date(`${startDate}T${startTime}`);
   const end = endTime ? new Date(`${endDate}T${endTime}`) : new Date(+start + 3600000);
-  if (!(end >= start)) throw new Error('結束時間不能早於開始時間');
+  if (!(end >= start)) throw new Error(L('結束時間不能早於開始時間'));
   return { start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } };
 }
 
 // AI 給的參數一律先檢查再用
 export function checkDay(s) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(midnight(s)) || ymd(midnight(s)) !== s) throw new Error(`日期格式錯誤：${s}，要用 YYYY-MM-DD`);
+  if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(midnight(s)) || ymd(midnight(s)) !== s) throw new Error(L`日期格式錯誤：${s}，要用 YYYY-MM-DD`);
   return s;
 }
 export function splitWhen(s) {
   const m = /^(\d{4}-\d\d-\d\d)(?:T(([01]\d|2[0-3]):[0-5]\d))?$/.exec(s);
-  if (!m) throw new Error(`時間格式錯誤：${s}，要用 YYYY-MM-DD 或 YYYY-MM-DDTHH:MM`);
+  if (!m) throw new Error(L`時間格式錯誤：${s}，要用 YYYY-MM-DD 或 YYYY-MM-DDTHH:MM`);
   return { date: checkDay(m[1]), time: m[2] || '' };
 }
 
 // 週幾、今天、明天這種說法，比日期好讀
 export function relDay(day, today) {
   const n = Math.round((midnight(day) - midnight(today)) / 86400000);
-  if (n >= -1 && n <= 2) return ['昨天', '今天', '明天', '後天'][n + 1];
-  return midnight(day).toLocaleDateString('zh-TW', n > 2 && n < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric', weekday: 'short' });
+  if (n >= -1 && n <= 2) return [L('昨天'), L('今天'), L('明天'), L('後天')][n + 1];
+  return midnight(day).toLocaleDateString(LOCALE, n > 2 && n < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric', weekday: 'short' });
 }
 
 export function duration(minutes) {
   const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
-  return [h && `${h} 小時`, m && `${m} 分鐘`].filter(Boolean).join(' ');
+  return [h && L`${h} 小時`, m && L`${m} 分鐘`].filter(Boolean).join(' ');
 }
 
 // 一天的時間軸：行程、中間 30 分鐘以上的空檔、現在的位置。已經過去的空檔不列。

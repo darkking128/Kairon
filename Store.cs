@@ -73,3 +73,9 @@ public static class Store
     public static string CacheDir(string accountId) => Path.Combine(Dir, "cache", accountId);
     public static string Hash(string s) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(s)))[..24];
 }
+
+// 介面語言跟著系統：中文顯示繁體中文，其他顯示英文（網頁那邊是 web/i18n.js）
+static class Lang
+{
+    public static string T(string zh, string en) => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? zh : en;
+}

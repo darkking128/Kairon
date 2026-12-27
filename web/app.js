@@ -1,3 +1,4 @@
+import './i18n.js';
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
@@ -13,7 +14,9 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 const color = c => `--c:${/^#[\da-f]{3,8}$/i.test(c) ? c : '#2f8f74'}`;
-const fullDate = day => midnight(day).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
+// 標籤和日曆的儲存值不變，只換顯示
+const tagLabel = x => (x === URGENT ? L('急件') : x);
+const fullDate = day => midnight(day).toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', weekday: 'long' });
 
 let data = JSON.parse(localStorage.getItem('snapshot') || '{"todos":[],"events":[],"cals":[]}');
 data.todos.forEach(t => { t.tags ||= []; }); // 舊版存下的畫面沒有標籤
@@ -106,9 +109,9 @@ function todoRow(t, shown) { // shown：這一列已經寫明的日期
   const today = ymd(new Date());
   const li = h('li', { className: 'todo' + (t.tags.includes(URGENT) && !t.done ? ' urgent' : '') });
   li.append(h('div', { className: 'slide' },
-    h('button', { className: 'done', role: 'checkbox', ariaChecked: String(t.done), ariaLabel: `完成「${t.title}」`, onclick: () => finish(t, li) }),
+    h('button', { className: 'done', role: 'checkbox', ariaChecked: String(t.done), ariaLabel: L`完成「${t.title}」`, onclick: () => finish(t, li) }),
     h('button', { className: 'item', onclick: () => openSheet({ kind: 'todo', item: t }) },
-      h('span', {}, t.title, t.notes && h('small', {}, t.notes), t.tags.length && h('span', { className: 'tags' }, ...t.tags.map(x => h('i', { style: color(tagColor(x)) }, x)))),
+      h('span', {}, t.title, t.notes && h('small', {}, t.notes), t.tags.length && h('span', { className: 'tags' }, ...t.tags.map(x => h('i', { style: color(tagColor(x)) }, tagLabel(x))))),
       t.due && t.due !== today && t.due !== shown && !t.done && h('time', { dateTime: t.due, className: t.due < today ? 'late' : '' }, relDay(t.due, today)))));
   if (!t.done) swipe(li, li.firstChild, () => finish(t, li), () => postpone(t));
   return li;
@@ -118,7 +121,7 @@ function todoGroups(names, empty, list = data.todos) {
   const groups = names.filter(n => all[n].length);
   if (!groups.length) return [empty];
   return groups.flatMap(name => [
-    h('h3', { className: 'group' + (name === '逾期' ? ' late' : '') }, name, name === '逾期' && h('button', { className: 'link', onclick: e => moveLate(all.逾期, e.target) }, '全部改到今天')),
+    h('h3', { className: 'group' + (name === '逾期' ? ' late' : '') }, L(name), name === '逾期' && h('button', { className: 'link', onclick: e => moveLate(all.逾期, e.target) }, L('全部改到今天'))),
     h('ul', {}, ...all[name].map(t => todoRow(t))),
   ]);
 }
@@ -130,40 +133,40 @@ function tagCards(g) {
     h('h3', { style: tag ? color(tagColor(tag)) : '' }, name, h('span', {}, String(list.length))),
     h('ul', {}, ...list.map(t => {
       const li = todoRow(t);
-      li.querySelectorAll('.tags i').forEach(i => { if (i.textContent === tag) i.remove(); });
+      li.querySelectorAll('.tags i').forEach(i => { if (i.textContent === tagLabel(tag)) i.remove(); });
       return li;
     })));
   const cards = [];
   for (const tag of tagNames()) {
     const list = open.filter(t => !placed.has(t) && t.tags.includes(tag));
     list.forEach(t => placed.add(t));
-    if (list.length) cards.push(card(tag, list, tag));
+    if (list.length) cards.push(card(tagLabel(tag), list, tag));
   }
   const rest = open.filter(t => !placed.has(t));
-  if (rest.length) cards.push(card('沒有標籤', rest));
+  if (rest.length) cards.push(card(L('沒有標籤'), rest));
   return [
-    g.逾期.length && h('h3', { className: 'group late' }, `逾期 ${g.逾期.length} 件`, h('button', { className: 'link', onclick: e => moveLate(g.逾期, e.target) }, '全部改到今天')),
-    ...(cards.length ? cards : [empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。')]),
+    g.逾期.length && h('h3', { className: 'group late' }, L`逾期 ${g.逾期.length} 件`, h('button', { className: 'link', onclick: e => moveLate(g.逾期, e.target) }, L('全部改到今天'))),
+    ...(cards.length ? cards : [empty(L('沒有待辦'), L('按「新增」，輸入「週五交作業 #作業」試試看。'))]),
     ...(g.今天完成.length ? todoGroups(['今天完成']) : []),
   ].filter(Boolean);
 }
 
 function eventCard(e, day, past, note) {
   const s = startOf(e), t = endOf(e);
-  const when = e.allDay ? '整天' : `${ymd(s) < day ? '前一天' : hm(s)}–${ymd(t) > day ? '隔天' : hm(t)}`;
+  const when = e.allDay ? L('整天') : `${ymd(s) < day ? L('前一天') : hm(s)}–${ymd(t) > day ? L('隔天') : hm(t)}`;
   return h('button', {
     className: 'event' + (past ? ' past' : ''),
     style: `${color(e.color)};--h:${e.allDay ? 0 : Math.min(140, (t - s) / 60000 * .75)}px`,
     onclick: () => (e.editable ? openSheet({ kind: 'event', item: e }) : window.open(e.link, '_blank', 'noopener')),
-  }, h('b', {}, e.title), h('small', {}, [when, e.location, e.repeats && '重複', !e.editable && '在 Google 日曆開啟'].filter(Boolean).join('，')), note && h('em', {}, note));
+  }, h('b', {}, e.title), h('small', {}, [when, e.location, e.repeats && L('重複'), !e.editable && L('在 Google 日曆開啟')].filter(Boolean).join(L('，'))), note && h('em', {}, note));
 }
 function agendaNodes(day, now) {
   const slot = (label, e, past) => h('div', { className: 'slot' }, h('time', {}, label), eventCard(e, day, past));
   return [
-    ...eventsOn(data.events, day).filter(e => e.allDay).map(e => slot('整天', e)),
+    ...eventsOn(data.events, day).filter(e => e.allDay).map(e => slot(L('整天'), e)),
     ...agenda(data.events, day, now).map(i =>
-      i.type === 'gap' ? h('p', { className: 'gap' }, `空檔 ${duration(i.minutes)}`)
-        : i.type === 'now' ? h('div', { className: 'now' }, h('time', {}, hm(now)), i.free >= 30 ? `現在起有 ${duration(i.free)}空檔` : '現在')
+      i.type === 'gap' ? h('p', { className: 'gap' }, L`空檔 ${duration(i.minutes)}`)
+        : i.type === 'now' ? h('div', { className: 'now' }, h('time', {}, hm(now)), i.free >= 30 ? L`現在起有 ${duration(i.free)}空檔` : L('現在'))
           : slot(ymd(startOf(i.event)) < day ? '00:00' : hm(startOf(i.event)), i.event, i.past)),
   ];
 }
@@ -178,66 +181,66 @@ function render() {
   const done = g.今天完成.length, total = done + g.今天.length + g.逾期.length;
   $('progress').replaceChildren(...(total ? [
     ...(total <= 10 ? Array.from({ length: total }, (_, i) => h('i', { className: i < done ? 'on' : '' })) : []),
-    h('span', {}, `辦完 ${done} / ${total} 件`)] : []));
+    h('span', {}, L`辦完 ${done} / ${total} 件`)] : []));
   const open = Object.values(g).slice(0, 5).flat(), dueOn = day => open.filter(t => t.due === day); // 用分好組的順序，急件在前
   const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
   // 手機是清單版：標題簡短，一行一件
   const phone = !wide.matches;
   if (phone) {
-    $('date').textContent = `今天 ${eventsOn(data.events, today).length} 個行程・${g.今天.length + g.逾期.length} 件待辦`;
-    $('hello').textContent = '這一週';
+    $('date').textContent = L`今天 ${eventsOn(data.events, today).length} 個行程・${g.今天.length + g.逾期.length} 件待辦`;
+    $('hello').textContent = L('這一週');
   }
-  const dayName = day => `${day === today ? '今天 ' : day === addDays(today, 1) ? '明天 ' : ''}${+day.slice(5, 7)}/${+day.slice(8)}（${'日一二三四五六'[midnight(day).getDay()]}）`;
+  const dayName = day => `${day === today ? L('今天 ') : day === addDays(today, 1) ? L('明天 ') : ''}${+day.slice(5, 7)}/${+day.slice(8)}${EN ? ' ' : '（'}${WEEK[midnight(day).getDay()]}${EN ? '' : '）'}`;
   const weekCard = (e, day) => {
     const card = eventCard(e, day, day === today && endOf(e) <= now,
-      e === next ? `${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && '進行中');
-    if (phone) card.prepend(h('time', {}, e.allDay ? '整天' : ymd(startOf(e)) < day ? '00:00' : hm(startOf(e))));
+      e === next ? L`${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && L('進行中'));
+    if (phone) card.prepend(h('time', {}, e.allDay ? L('整天') : ymd(startOf(e)) < day ? '00:00' : hm(startOf(e))));
     return card;
   };
   $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
     const [day] = days, events = eventsOn(data.events, day), todos = dueOn(day), names = days.map(d => relDay(d, today));
-    if (day !== today && !events.length && !todos.length) return h('p', { className: 'quiet' }, (days.length > 2 ? `${names[0]}到${names.at(-1)}` : names.join('、')) + '，沒有行程');
+    if (day !== today && !events.length && !todos.length) return h('p', { className: 'quiet' }, (days.length > 2 ? L`${names[0]}到${names.at(-1)}` : names.join(L('、'))) + L('，沒有行程'));
     return h('section', { className: 'day' },
       phone ? h('h2', {}, dayName(day)) : h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
       h('div', {},
         ...events.map(e => weekCard(e, day)),
-        !events.length && !todos.length && h('p', { className: 'quiet' }, '沒有行程'),
+        !events.length && !todos.length && h('p', { className: 'quiet' }, L('沒有行程')),
         ...(day === today && g.逾期.length ? todoGroups(['逾期']) : []),
         todos.length && h('ul', {}, ...todos.map(t => todoRow(t, day)))));
   }));
   const week = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(today, n)), cells = monthGrid(today);
   while (!cells.slice(-7).some(d => d.slice(0, 7) === today.slice(0, 7) || week.includes(d))) cells.length -= 7;
-  $('mini').replaceChildren(h('h2', {}, midnight(today).toLocaleDateString('zh-TW', { month: 'long' })), h('div', {},
-    ...[...'日一二三四五六'].map(d => h('span', {}, d)),
+  $('mini').replaceChildren(h('h2', {}, midnight(today).toLocaleDateString(LOCALE, { month: 'long' })), h('div', {},
+    ...WEEK.map(d => h('span', {}, d)),
     ...cells.map(day => {
       const n = eventsOn(data.events, day).length;
       const b = h('button', {
         className: [day.slice(0, 7) !== today.slice(0, 7) && !week.includes(day) && 'other', week.includes(day) && 'week', n && 'has'].filter(Boolean).join(' '),
-        ariaLabel: `${fullDate(day)}，${n} 個行程`, onclick: () => { go(day); location.hash = '#calendar'; },
+        ariaLabel: L`${fullDate(day)}，${n} 個行程`, onclick: () => { go(day); location.hash = '#calendar'; },
       }, h('b', {}, String(+day.slice(8))));
       if (day === today) b.ariaCurrent = 'date';
       return b;
     })));
-  $('otherTodos').replaceChildren(...todoGroups(['沒有日期', '之後', '今天完成'], h('p', { className: 'hint' }, open.length ? '有日期的待辦列在那一天。' : '沒有要辦的事。')));
+  $('otherTodos').replaceChildren(...todoGroups(['沒有日期', '之後', '今天完成'], h('p', { className: 'hint' }, open.length ? L('有日期的待辦列在那一天。') : L('沒有要辦的事。'))));
 
   // 待辦
   const names = tagNames(), tagged = t => data.todos.filter(x => !x.done && x.tags.includes(t)).length;
   if (!names.includes(tagFilter)) tagFilter = '';
   const pick = t => () => { tagFilter = t; render(); [...$('tagBar').children].find(b => b.ariaPressed === 'true').focus(); };
-  $('tagBar').replaceChildren(chip('全部', '', !tagFilter, pick('')), ...names.map(t => chip(`${t} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
-    h('button', { className: 'link', onclick: openTags }, '管理標籤'));
+  $('tagBar').replaceChildren(chip(L('全部'), '', !tagFilter, pick('')), ...names.map(t => chip(`${tagLabel(t)} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
+    h('button', { className: 'link', onclick: openTags }, L('管理標籤')));
   if (phone) { tagFilter = ''; $('todos').replaceChildren(...tagCards(g)); }
-  else $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(`沒有「${tagFilter}」的待辦`, '') : empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。'),
+  else $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(L`沒有「${tagFilter}」的待辦`, '') : empty(L('沒有待辦'), L('按「新增」，輸入「週五交作業 #作業」試試看。')),
     tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos));
 
   // 行事曆
-  $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
+  $('month').textContent = midnight(selected).toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
   const due = day => data.todos.filter(t => !t.done && t.due === day);
   if (selected < weekStart || selected > addDays(weekStart, 27)) weekStart = sunday(selected);
   const cells4 = () => Array.from({ length: 28 }, (_, i) => addDays(weekStart, i));
-  $('prev').ariaLabel = wide.matches ? '上個月' : '前四週';
-  $('nextMonth').ariaLabel = wide.matches ? '下個月' : '後四週';
-  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...(wide.matches ? monthGrid(selected) : cells4()).map(day => {
+  $('prev').ariaLabel = wide.matches ? L('上個月') : L('前四週');
+  $('nextMonth').ariaLabel = wide.matches ? L('下個月') : L('後四週');
+  $('grid').replaceChildren(...WEEK.map(d => h('span', {}, d)), ...(wide.matches ? monthGrid(selected) : cells4()).map(day => {
     const list = eventsOn(data.events, day), tasks = due(day);
     // 格子放得下三件，其餘寫「+N」
     const marks = [
@@ -246,16 +249,16 @@ function render() {
     ];
     const b = h('button', {
       className: day.slice(0, 7) === selected.slice(0, 7) ? '' : 'other',
-      ariaLabel: `${fullDate(day)}，${list.length} 個行程，${tasks.length} 件待辦`, ariaPressed: String(day === selected),
+      ariaLabel: L`${fullDate(day)}，${list.length} 個行程，${tasks.length} 件待辦`, ariaPressed: String(day === selected),
       onclick: () => go(day), data: { day },
     }, h('b', {}, String(+day.slice(8))), h('span', { className: 'marks' }, ...marks.slice(0, 3), marks.length > 3 && h('em', {}, `+${marks.length - 3}`)));
     if (day === today) b.ariaCurrent = 'date';
     return b;
   }));
-  $('dayHead').textContent = (selected === today ? '今天，' : '') + fullDate(selected);
+  $('dayHead').textContent = (selected === today ? L('今天，') : '') + fullDate(selected);
   const tasks = due(selected);
-  $('day').replaceChildren(...(eventsOn(data.events, selected).length ? agendaNodes(selected, now) : tasks.length ? [] : [empty('這天沒有行程', '')]),
-    ...(tasks.length ? [h('h3', { className: 'group' }, '待辦'), h('ul', {}, ...tasks.map(t => todoRow(t, selected)))] : []));
+  $('day').replaceChildren(...(eventsOn(data.events, selected).length ? agendaNodes(selected, now) : tasks.length ? [] : [empty(L('這天沒有行程'), '')]),
+    ...(tasks.length ? [h('h3', { className: 'group' }, L('待辦')), h('ul', {}, ...tasks.map(t => todoRow(t, selected)))] : []));
 }
 
 function go(day, start = weekStart) {
@@ -313,15 +316,15 @@ function notice(text, label, action) {
   button.textContent = label || '';
   button.onclick = action;
 }
-const askLogin = text => notice(text, '登入', () => signIn());
+const askLogin = text => notice(text, L('登入'), () => signIn());
 let signedOut = false; // 授權已失效，別再自動換新
 async function signIn(silent) {
-  if (win && !silent) { notice('請在瀏覽器完成 Google 登入。', '重新開啟', () => signIn()); $('welcomeNote').textContent = '請在瀏覽器完成 Google 登入。'; }
+  if (win && !silent) { notice(L('請在瀏覽器完成 Google 登入。'), L('重新開啟'), () => signIn()); $('welcomeNote').textContent = L('請在瀏覽器完成 Google 登入。'); }
   try {
     const ok = await G.login(silent);
     if (ok === undefined) return; // 網頁版正在跳轉
     signedOut = !ok;
-    if (!ok) { askLogin('請重新登入 Google。'); return false; }
+    if (!ok) { askLogin(L('請重新登入 Google。')); return false; }
     if (G.isDemo()) { clearDemo(); location.reload(); return; }
     if ($('app').hidden) { start(); return; }
     notice('');
@@ -336,7 +339,7 @@ function clearDemo() {
   sessionStorage.removeItem('chat');
 }
 function fail(err) {
-  if (err.message === 'LOGIN') askLogin('Google 登入已過期。');
+  if (err.message === 'LOGIN') askLogin(L('Google 登入已過期。'));
   else toast(err.message);
 }
 
@@ -352,7 +355,7 @@ async function refresh() {
     const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
       [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
     if (mine !== latest) return;
-    if (G.isDemo()) notice('試用中，資料只存在這台裝置。', '同步設定', openSettings); else notice('');
+    if (G.isDemo()) notice(L('試用中，資料只存在這台裝置。'), L('同步設定'), openSettings); else notice('');
     const fresh = { todos, cals, events: [...new Map(events.map(e => [e.key, e])).values()] };
     if (JSON.stringify(fresh) === JSON.stringify(data)) return; // 沒變就不重畫，免得打斷正在操作的焦點
     data = fresh;
@@ -374,8 +377,8 @@ async function syncAll() {
     : G.canRenew() && (win || idle()) ? signIn(true) : refresh();
   try {
     const [g, m] = await Promise.all([google, win ? $('mail').contentWindow.refresh?.() : null]);
-    if (g !== false && m !== false) toast('已更新');
-    else if (g !== false) toast('信件連線失敗，請檢查網路後再試。');
+    if (g !== false && m !== false) toast(L('已更新'));
+    else if (g !== false) toast(L('信件連線失敗，請檢查網路後再試。'));
   } finally { b.ariaBusy = 'false'; }
 }
 
@@ -395,7 +398,7 @@ async function finish(t, li) {
     await Promise.all([G.setDone(t, done), new Promise(r => setTimeout(r, calm.matches ? 0 : 400))]);
     data.todos = data.todos.map(x => (x.id === t.id ? { ...x, done } : x));
     render();
-    if (done) toast(`辦完「${t.title}」`, '復原', () => save(() => G.setDone(t, false)).catch(fail));
+    if (done) toast(L`辦完「${t.title}」`, L('復原'), () => save(() => G.setDone(t, false)).catch(fail));
     latest++;
     refresh();
   } catch (err) {
@@ -407,22 +410,22 @@ async function finish(t, li) {
 function moveTo(list, due, text) {
   const back = () => save(() => Promise.all(list.map(t => G.updateTodo(t, { due: t.due })))).catch(fail);
   return save(() => Promise.all(list.map(t => G.updateTodo(t, { due }))))
-    .then(() => toast(text, '復原', back), err => { fail(err); refresh(); });
+    .then(() => toast(text, L('復原'), back), err => { fail(err); refresh(); });
 }
-const postpone = t => moveTo([t], addDays(ymd(new Date()), 1), `「${t.title}」延到明天`);
-const moveLate = (list, button) => { button.disabled = true; moveTo(list, ymd(new Date()), `${list.length} 件逾期的待辦改到今天`); };
+const postpone = t => moveTo([t], addDays(ymd(new Date()), 1), L`「${t.title}」延到明天`);
+const moveLate = (list, button) => { button.disabled = true; moveTo(list, ymd(new Date()), L`${list.length} 件逾期的待辦改到今天`); };
 
 // ---- 新增與修改 ----
 const sheet = $('sheet'), form = sheet.querySelector('form'), f = form.elements;
 let editing, heard, raw, manual, kindPicked, base;
 let chosen = new Set(), typed = [], cal = ''; // 選了的標籤、其中從標題打字來的、選了的日曆
 const writable = () => data.cals.filter(G.canWrite);
-const calName = c => (c.primary ? '其他' : c.summary);
+const calName = c => (c.primary ? L('其他') : c.summary);
 function showChips() {
-  $('tagChips').replaceChildren(...[...new Set([...tagNames(), ...chosen])].map(t => chip(t, tagColor(t), chosen.has(t), e => {
+  $('tagChips').replaceChildren(...[...new Set([...tagNames(), ...chosen])].map(t => chip(tagLabel(t), tagColor(t), chosen.has(t), e => {
     if (!chosen.delete(t)) chosen.add(t);
     e.currentTarget.ariaPressed = String(chosen.has(t));
-  })), h('button', { className: 'link', onclick: openTags }, '管理標籤'));
+  })), h('button', { className: 'link', onclick: openTags }, L('管理標籤')));
   const cals = writable();
   $('calField').hidden = cals.length < 2 || !!editing?.repeats; // Google 不能只搬重複行程的其中一次
   $('calChips').replaceChildren(...cals.map(c => chip(calName(c), c.backgroundColor, c.id === cal, () => { cal = c.id; showChips(); [...$('calChips').children].find(b => b.ariaPressed === 'true').focus(); })));
@@ -437,8 +440,8 @@ function showKind() {
   // 待辦存不了時間，就把原文留在標題裡
   const lost = !event && heard?.time;
   $('heard').lastElementChild.hidden = !heard || lost;
-  $('heard').firstElementChild.textContent = !heard ? '' : lost ? '待辦只記日期。要準時提醒，請選行程。'
-    : `會記成「${heard.title}${event ? leftover() : ''}」` + (heard.date ? `，${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
+  $('heard').firstElementChild.textContent = !heard ? '' : lost ? L('待辦只記日期。要準時提醒，請選行程。')
+    : L`會記成「${heard.title}${event ? leftover() : ''}」` + (heard.date ? `${L('，')}${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
 }
 function listen() {
   if (editing) return;
@@ -475,12 +478,12 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   f.kind.value = kind;
   f.title.value = item?.title || title;
   f.notes.value = notes;
-  f.title.placeholder = item ? '' : '例如：明天下午三點開會';
+  f.title.placeholder = item ? '' : L('例如：明天下午三點開會');
   form.querySelector('.segments').hidden = !!item;
   $('heard').hidden = !!item;
   f.repeat.parentElement.hidden = !!item;
-  f.reminder.options[0].textContent = item ? '維持原設定' : '日曆預設';
-  $('sheetTitle').textContent = item ? (event ? '修改行程' : '修改待辦') : '要記下什麼？';
+  f.reminder.options[0].textContent = item ? L('維持原設定') : L('日曆預設');
+  $('sheetTitle').textContent = item ? (event ? L('修改行程') : L('修改待辦')) : L('要記下什麼？');
   if (event) for (const k in before) f[k].value = before[k];
   else if (item) { f.due.value = item.due; f.notes.value = item.notes; }
   if (item) { showKind(); showChips(); } else listen();
@@ -489,7 +492,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   const buttons = [...form.querySelectorAll('.buttons button')];
   error.textContent = '';
   del.hidden = !item;
-  del.textContent = item?.repeats ? '刪除這一次' : '刪除';
+  del.textContent = item?.repeats ? L('刪除這一次') : L('刪除');
   const run = async (action, text) => {
     buttons.forEach(b => { b.disabled = true; });
     error.textContent = '';
@@ -500,7 +503,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
       refresh();
       toast(text);
     } catch (err) {
-      error.textContent = err.message === 'LOGIN' ? 'Google 登入已過期。請先複製內容，關閉視窗後重新登入。' : err.message;
+      error.textContent = err.message === 'LOGIN' ? L('Google 登入已過期。請先複製內容，關閉視窗後重新登入。') : err.message;
       if (err.message === 'LOGIN') fail(err);
     }
     buttons.forEach(b => { b.disabled = false; });
@@ -509,7 +512,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(form));
     const title = (!heard ? v.title : v.kind === 'event' ? heard.title + leftover() : heard.time ? v.title.replace(/(^|\s)[#＃](\S+)/g, (all, gap, t) => (heard.tags.includes(t) ? gap : all)) : heard.title).trim();
-    if (!title) { error.textContent = '請填名稱'; return; }
+    if (!title) { error.textContent = L('請填名稱'); return; }
     run(async () => {
       if (v.kind === 'todo') { const t = { title, due: v.due, notes: v.notes, tags: [...chosen] }; return item ? G.updateTodo(item, t) : G.addTodo(t); }
       const change = { title };
@@ -520,11 +523,11 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
       await G.updateEvent(item, change);
       if (cal === item.cal || item.repeats) return;
       try { await G.moveEvent(item, cal); }
-      catch (err) { if (err.message === 'LOGIN') throw err; refresh(); throw new Error('其他修改已儲存，但分類沒有換成功。' + err.message); }
-    }, item ? '已儲存' : `已記下「${title}」`);
+      catch (err) { if (err.message === 'LOGIN') throw err; refresh(); throw new Error(L('其他修改已儲存，但分類沒有換成功。') + err.message); }
+    }, item ? L('已儲存') : L`已記下「${title}」`);
   };
   del.onclick = () => {
-    if (confirm(item.repeats ? '只會刪除這一次。要刪除整個系列，請到 Google 日曆。確定嗎？' : '確定要刪除嗎？')) run(() => (event ? G.deleteEvent(item) : G.deleteTodo(item)), '已刪除');
+    if (confirm(item.repeats ? L('只會刪除這一次。要刪除整個系列，請到 Google 日曆。確定嗎？') : L('確定要刪除嗎？'))) run(() => (event ? G.deleteEvent(item) : G.deleteTodo(item)), L('已刪除'));
   };
   sheet.showModal();
   (item ? $('sheetTitle') : f.title).focus(); // 修改時不要一打開就彈出手機鍵盤
@@ -540,7 +543,7 @@ $('heard').lastElementChild.onclick = () => {
   listen();
   f.title.focus();
 };
-for (const [label, pick] of [['今天', t => t], ['明天', t => addDays(t, 1)], ['下週一', t => addDays(t, 7 - (midnight(t).getDay() + 6) % 7)], ['沒有日期', () => '']]) {
+for (const [label, pick] of [[L('今天'), t => t], [L('明天'), t => addDays(t, 1)], [L('下週一'), t => addDays(t, 7 - (midnight(t).getDay() + 6) % 7)], [L('沒有日期'), () => '']]) {
   $('dueChips').append(h('button', { onclick: () => { f.due.value = pick(ymd(new Date())); manual = true; } }, label));
 }
 
@@ -550,12 +553,12 @@ function openTags() { tagsError.textContent = ''; showTags(); tagsBox.showModal(
 function showTags() {
   const colors = tagColors();
   $('tagRows').replaceChildren(...tagNames().filter(t => t !== URGENT).map(t => h('div', { className: 'tagRow' },
-    h('input', { type: 'color', value: tagColor(t), ariaLabel: `「${t}」的顏色`, onchange: e => { saveColors({ ...colors, [t]: e.target.value }); render(); showChips(); showTags(); } }),
-    h('input', { value: t, maxLength: 30, ariaLabel: `「${t}」的名稱`, onchange: e => retag(t, e.target.value.trim().replace(/^[#＃]/, '')),
+    h('input', { type: 'color', value: tagColor(t), ariaLabel: L`「${t}」的顏色`, onchange: e => { saveColors({ ...colors, [t]: e.target.value }); render(); showChips(); showTags(); } }),
+    h('input', { value: t, maxLength: 30, ariaLabel: L`「${t}」的名稱`, onchange: e => retag(t, e.target.value.trim().replace(/^[#＃]/, '')),
       onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }),
-    h('button', { className: 'delete', ariaLabel: `刪除標籤「${t}」`, onclick: () => retag(t, null) }, '刪除'))));
+    h('button', { className: 'delete', ariaLabel: L`刪除標籤「${t}」`, onclick: () => retag(t, null) }, L('刪除')))));
 }
-const badName = name => (isTag(name) ? '' : '標籤名稱不能空白、不能全是數字，也不能有空格或 #。');
+const badName = name => (isTag(name) ? '' : L('標籤名稱不能空白、不能全是數字，也不能有空格或 #。'));
 // 改名（to 是新名稱）或刪除（to 是 null）。標籤寫在每一筆待辦裡，所以要一筆一筆改
 async function retag(from, to) {
   if (to === from) return;
@@ -564,8 +567,8 @@ async function retag(from, to) {
   tagsBox.inert = true;
   try {
     const hits = (await G.getTodos()).filter(t => t.tags.includes(from)); // 重新讀，免得用舊備註蓋掉別台剛改的內容
-    const what = to === null ? `刪除標籤「${from}」？` : tagNames().includes(to) ? `已經有「${to}」了，要把「${from}」併進去嗎？` : `把「${from}」改名成「${to}」？`;
-    if (confirm(what + (hits.length ? `會改到 ${hits.length} 件待辦的標籤，待辦本身不會刪除。` : '目前沒有待辦用到它。'))) {
+    const what = to === null ? L`刪除標籤「${from}」？` : tagNames().includes(to) ? L`已經有「${to}」了，要把「${from}」併進去嗎？` : L`把「${from}」改名成「${to}」？`;
+    if (confirm(what + (hits.length ? L`會改到 ${hits.length} 件待辦的標籤，待辦本身不會刪除。` : L('目前沒有待辦用到它。')))) {
       const left = [];
       let why = '';
       for (const t of hits) {
@@ -576,7 +579,7 @@ async function retag(from, to) {
       if (to !== null && to !== URGENT && !tagNames().includes(to)) colors[to] = old;
       if (!left.length) delete colors[from];
       saveColors(colors);
-      if (left.length) tagsError.textContent = `有 ${left.length} 件沒改到：${left.join('、')}。${why === 'LOGIN' ? 'Google 登入已過期，請重新登入後再試一次。' : why + ' 可以再試一次。'}`;
+      if (left.length) tagsError.textContent = L`有 ${left.length} 件沒改到：${left.join(L('、'))}。${why === 'LOGIN' ? L('Google 登入已過期，請重新登入後再試一次。') : why + L(' 可以再試一次。')}`;
       else {
         if (chosen.delete(from) && to) chosen.add(to);
         if (tagFilter === from) tagFilter = to || '';
@@ -586,13 +589,13 @@ async function retag(from, to) {
       render();
       showChips();
     }
-  } catch (err) { tagsError.textContent = err.message === 'LOGIN' ? 'Google 登入已過期，請重新登入後再試一次。' : err.message; }
+  } catch (err) { tagsError.textContent = err.message === 'LOGIN' ? L('Google 登入已過期，請重新登入後再試一次。') : err.message; }
   tagsBox.inert = false;
   showTags();
 }
 $('addTag').onclick = () => {
   const box = tagsBox.querySelector('[name=add]'), name = box.value.trim().replace(/^[#＃]/, '');
-  tagsError.textContent = badName(name) || (tagNames().includes(name) ? `已經有「${name}」了。` : '');
+  tagsError.textContent = badName(name) || (tagNames().includes(name) ? L`已經有「${name}」了。` : '');
   if (tagsError.textContent) return;
   saveColors({ ...tagColors(), [name]: tagColor(name) });
   if (sheet.open) chosen.add(name);
@@ -614,14 +617,14 @@ function showSettings() {
   $('notify').closest('.row').hidden = host && !win; // iPhone 由 Google 日曆 App 提醒
   const state = win ? 'granted' : 'Notification' in window ? Notification.permission : 'denied';
   $('notify').disabled = state !== 'default';
-  $('notify').textContent = { granted: '已開啟', denied: '瀏覽器已封鎖', default: '開啟' }[state];
+  $('notify').textContent = { granted: L('已開啟'), denied: L('瀏覽器已封鎖'), default: EN ? L('開啟通知') : '開啟' }[state];
   $('installRow').hidden = !installer;
   const demo = G.isDemo(), none = !demo && !localStorage.getItem('account');
-  $('who').textContent = none ? '還沒登入 Google，待辦和行事曆需要登入。' : !demo ? localStorage.getItem('account') || 'Google 帳號' : G.canLogin ? '試用中。登入後，試用的內容不會帶過去。' : '試用中。要同步到其他裝置，請先照 README 申請 Google 用戶端 ID。';
-  $('account').textContent = none ? '登入 Google' : demo ? (G.canLogin ? '登入 Google' : '結束試用') : '登出';
+  $('who').textContent = none ? L('還沒登入 Google，待辦和行事曆需要登入。') : !demo ? localStorage.getItem('account') || L('Google 帳號') : G.canLogin ? L('試用中。登入後，試用的內容不會帶過去。') : L('試用中。要同步到其他裝置，請先照 README 申請 Google 用戶端 ID。');
+  $('account').textContent = none ? L('登入 Google') : demo ? (G.canLogin ? L('登入 Google') : L('結束試用')) : L('登出');
   $('account').onclick = async () => {
     if (none || demo && G.canLogin) { location.hash = '#today'; signIn(); return; }
-    if (confirm(demo ? '試用的內容會被清除，確定嗎？' : '確定要登出嗎？這台裝置的資料會清除，Google 上的不受影響。' + (win ? '信件帳號也會保留。' : ''))) { await G.logout(); location.replace(location.pathname); }
+    if (confirm(demo ? L('試用的內容會被清除，確定嗎？') : L('確定要登出嗎？這台裝置的資料會清除，Google 上的不受影響。') + (win ? L('信件帳號也會保留。') : ''))) { await G.logout(); location.replace(location.pathname); }
   };
 }
 $('mailRow').hidden = $('trayRow').hidden = !win;
@@ -641,7 +644,7 @@ $('aiKeyRow').onsubmit = e => {
   const key = e.target.elements.aiKey.value.trim();
   if (key) localStorage.setItem('aiKey', key); else localStorage.removeItem('aiKey');
   renderChat();
-  toast(key ? '金鑰已儲存' : '金鑰已移除');
+  toast(key ? L('金鑰已儲存') : L('金鑰已移除'));
 };
 $('notify').onclick = async () => { await Notification.requestPermission(); showSettings(); };
 $('install').onclick = () => { installer.prompt(); installer = null; showSettings(); };
@@ -651,18 +654,18 @@ document.querySelectorAll('dialog').forEach(d => {
 
 // ---- 跟 Kairon 對話 ----
 // 電腦版用 Claude Code，手機版用自己的 API 金鑰
-const IDEAS = win ? ['今天有什麼行程？', '還有哪些待辦？', '下週三下午三點英文小考'] : ['今天還有什麼事？', '明天下午有空嗎？', '把逾期的待辦排到這週'];
+const IDEAS = win ? [L('今天有什麼行程？'), L('還有哪些待辦？'), L('下週三下午三點英文小考')] : [L('今天還有什麼事？'), L('明天下午有空嗎？'), L('把逾期的待辦排到這週')];
 $('aiKeyRow').hidden = win;
 function renderChat(waiting) {
   $('clearChat').hidden = !chat.log.length;
   $('clearChat').disabled = $('ask').querySelector('button').disabled = !!waiting;
   const key = win || localStorage.getItem('aiKey');
   $('log').replaceChildren(...(chat.log.length ? chat.log.map(([who, text]) => h('p', { className: who }, text)) : [h('div', { className: 'intro' },
-    h('h2', {}, '有什麼要我安排的？'),
-    h('p', {}, win ? '用說的就好，我會查行程、新增、把待辦打勾，也能陪您聊天。改時間和刪除請點那個項目。' : key ? '用說的就好，我會查行程、新增、改時間。刪除要您自己來。' : '跟我對話需要 Claude API 金鑰。沒有金鑰也沒關係，按「新增」一樣聽得懂「明天下午三點開會」。'),
-    ...(key ? IDEAS.map(t => h('button', { onclick: () => { $('askText').value = t; $('ask').requestSubmit(); } }, t)) : [h('button', { onclick: openSettings }, '填入金鑰')]))]),
-  waiting ? h('p', { className: 'waiting' }, '這就去辦') : '',
-  chat.offer && !waiting ? h('button', { className: 'offer', onclick: addOffer }, `把「${chat.offer.summary}」記進行事曆`) : '');
+    h('h2', {}, L('有什麼要我安排的？')),
+    h('p', {}, win ? L('用說的就好，我會查行程、新增、把待辦打勾，也能陪您聊天。改時間和刪除請點那個項目。') : key ? L('用說的就好，我會查行程、新增、改時間。刪除要您自己來。') : L('跟我對話需要 Claude API 金鑰。沒有金鑰也沒關係，按「新增」一樣聽得懂「明天下午三點開會」。')),
+    ...(key ? IDEAS.map(t => h('button', { onclick: () => { $('askText').value = t; $('ask').requestSubmit(); } }, t)) : [h('button', { onclick: openSettings }, L('填入金鑰'))]))]),
+  waiting ? h('p', { className: 'waiting' }, L('這就去辦')) : '',
+  chat.offer && !waiting ? h('button', { className: 'offer', onclick: addOffer }, L`把「${chat.offer.summary}」記進行事曆`) : '');
   if (document.body.dataset.view === 'butler') scroller.scrollTo(0, scroller.scrollHeight);
 }
 $('clearChat').onclick = () => { chat = { log: [], messages: [] }; sessionStorage.removeItem('chat'); renderChat(); };
@@ -670,7 +673,7 @@ async function addOffer(e) {
   e.target.disabled = true;
   try {
     await G.addEvent((await import('./claude.js')).toEvent(chat.offer));
-    chat.log.push(['butler', `已加入行事曆：${chat.offer.summary}`]);
+    chat.log.push(['butler', L`已加入行事曆：${chat.offer.summary}`]);
     chat.offer = null;
     refresh();
   } catch (err) { fail(err); }
@@ -696,8 +699,8 @@ $('ask').onsubmit = async e => {
     chat.log.push(['butler', r.reply]);
     if (r.open) openSheet({ kind: 'event', item: r.open });
   } catch (err) {
-    const why = await ai.then(m => m.explain(err), () => '載入 AI 功能失敗，請檢查網路。');
-    chat.log.push(['error', win ? why : why + ' 部分動作可能已經完成，請看一下清單。']);
+    const why = await ai.then(m => m.explain(err), () => L('載入 AI 功能失敗，請檢查網路。'));
+    chat.log.push(['error', win ? why : why + L(' 部分動作可能已經完成，請看一下清單。')]);
     if (err.message === 'LOGIN') fail(err);
     $('askText').value ||= text;
   }
@@ -746,7 +749,7 @@ $('quick').onsubmit = async e => {
   try {
     await save(() => G.addTodo({ title, due: p.date, notes: '', tags: heard ? p.tags : [] }));
     box.value = '';
-    toast(`已記下「${title}」` + (p.date ? `，${relDay(p.date, ymd(new Date()))}` : ''));
+    toast(L`已記下「${title}」` + (p.date ? `${L('，')}${relDay(p.date, ymd(new Date()))}` : ''));
   } catch (err) { fail(err); }
   box.readOnly = false;
 };
@@ -780,11 +783,11 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.13i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.14i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
-  else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
-  else askLogin(result || (navigator.onLine ? '請重新登入 Google。' : '目前離線，顯示的是上次同步的內容。'));
+  else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));
+  else askLogin(result || (navigator.onLine ? L('請重新登入 Google。') : L('目前離線，顯示的是上次同步的內容。')));
   setInterval(tick, 20000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
@@ -806,7 +809,7 @@ if (win) {
   chrome.webview.addEventListener('message', ({ data: m }) => {
     if (m.event !== 'win') return;
     const b = bar.querySelector('[data-w=max]');
-    b.ariaLabel = m.max ? '還原視窗' : '最大化';
+    b.ariaLabel = m.max ? L('還原視窗') : L('最大化');
     b.querySelector('use').setAttribute('href', m.max ? '#i-restore' : '#i-max');
   });
   // 視窗最上緣有一條細邊不屬於網頁，顏色要跟著主題
@@ -834,7 +837,7 @@ if (result === 'ok' && G.isDemo()) {
   start();
 } else {
   $('welcome').hidden = false;
-  $('welcomeNote').textContent = result || (G.canLogin ? '' : '登入功能要先照 README 設定。現在可以先試用。');
+  $('welcomeNote').textContent = result || (G.canLogin ? '' : L('登入功能要先照 README 設定。現在可以先試用。'));
   $('loginFirst').hidden = !G.canLogin;
   $('mailOnly').hidden = !win;
   $('mailOnly').onclick = () => { localStorage.setItem('mailOnly', '1'); location.hash = '#mail'; start(); };

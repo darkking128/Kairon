@@ -4,7 +4,7 @@
 
 # Kairon
 
-An everyday helper that keeps to-dos, calendar, mail and reminders in one place.<br>The interface is in Traditional Chinese only.
+An everyday helper that keeps to-dos, calendar, mail and reminders in one place.<br>The interface follows your system language: Traditional Chinese, or English for everything else. Natural-language dates in "Add" are understood in Chinese only.
 
 [繁體中文](README.md) | **English**
 

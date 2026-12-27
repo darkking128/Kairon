@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as L from './logic.js';
 
 const ev = (start, end, x = {}) => ({ title: 'x', allDay: start.length === 10, start, end, minutes: [], ...x });
@@ -156,4 +157,22 @@ test('從 Claude 的回覆找出 JSON', async () => {
   assert.throws(() => parseReply('不知道'), /沒有聽懂/);
   const e = toEvent({ summary: '續約', allDay: true, startTime: '2026-12-30T00:00:00', endTime: '2026-12-31T00:00:00', location: '' });
   assert.deepEqual([e.start.date, e.end.date], ['2026-12-30', '2026-12-31']);
+});
+
+test('每一句 L(…) 在英文表裡都有，佔位數字也對得上', () => {
+  const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const i18n = read('./i18n.js'), DICT = new Function(`return ${i18n.slice(i18n.indexOf('const DICT = ') + 13, i18n.indexOf('\n  };') + 4)}`)();
+  const missing = [];
+  for (const f of ['./app.js', './logic.js', './google.js', './demo.js', './ai.js', './claude.js', '../mail/app.js']) {
+    const code = read(f);
+    for (const [, s] of code.matchAll(/\bL\('((?:\\.|[^'\\])*)'\)/g)) if (!(s.replace(/\\n/g, '\n') in DICT)) missing.push(`${f}: ${s}`);
+    for (let at = code.indexOf('L`'); at >= 0; at = code.indexOf('L`', at + 2)) { // 樣板字串：${…} 可以再包樣板
+      let key = '', n = 0, i = at + 2;
+      while (code[i] !== '`') {
+        if (code.startsWith('${', i)) { for (let d = 1, j = (i += 2); d; j = ++i) d += { '{': 1, '}': -1 }[code[j]] || 0; key += `{${n++}}`; } else key += code[i++];
+      }
+      if (!(key.replace(/\\n/g, '\n') in DICT)) missing.push(`${f}: ${key}`);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

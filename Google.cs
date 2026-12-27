@@ -25,7 +25,7 @@ static class GoogleLogin
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new InvalidOperationException("這不是「電腦版應用程式」的用戶端檔案，請照 README.md 重新下載。");
+            throw new InvalidOperationException(Lang.T("這不是「電腦版應用程式」的用戶端檔案，請照 README.md 重新下載。", "This isn't a \"Desktop app\" client file. Download it again as described in README.md."));
         }
     }
 
@@ -65,23 +65,23 @@ static class GoogleLogin
                 var ctx = await listener.GetContextAsync().WaitAsync(stop.Token);
                 var q = ctx.Request.QueryString;
                 var mine = q["state"] == state;
-                var page = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Kairon</title><p style='font:1.25rem sans-serif;margin:3rem'>" + (mine ? "可以關掉這個分頁，回到 Kairon 了。" : "這不是 Kairon 的登入回應。"));
+                var page = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Kairon</title><p style='font:1.25rem sans-serif;margin:3rem'>" + (mine ? Lang.T("可以關掉這個分頁，回到 Kairon 了。", "You can close this tab and go back to Kairon.") : Lang.T("這不是 Kairon 的登入回應。", "This is not a Kairon sign-in response.")));
                 ctx.Response.ContentType = "text/html; charset=utf-8";
                 ctx.Response.StatusCode = mine ? 200 : 404;
                 await ctx.Response.OutputStream.WriteAsync(page);
                 ctx.Response.Close();
                 if (!mine) continue; // 瀏覽器要圖示之類的請求
-                if (q["code"] is not { } code) throw new InvalidOperationException("沒有完成 Google 授權。");
+                if (q["code"] is not { } code) throw new InvalidOperationException(Lang.T("沒有完成 Google 授權。", "Google authorisation was not completed."));
                 using var r = await Post(client, new() { ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect, ["code_verifier"] = verifier });
                 var granted = (Text(r, "scope") ?? "").Split(' ');
-                if (!Scopes.All(granted.Contains)) throw new InvalidOperationException("授權不完整。登入時請把待辦和日曆的權限都勾選。");
-                if (Text(r, "refresh_token") is not { } refresh) throw new InvalidOperationException("Google 沒有接受登入：" + Text(r, "error"));
+                if (!Scopes.All(granted.Contains)) throw new InvalidOperationException(Lang.T("授權不完整。登入時請把待辦和日曆的權限都勾選。", "Permission incomplete. Tick both Tasks and Calendar when signing in."));
+                if (Text(r, "refresh_token") is not { } refresh) throw new InvalidOperationException(Lang.T("Google 沒有接受登入：", "Google rejected the sign-in: ") + Text(r, "error"));
                 settings.GoogleRefresh = Store.Protect(refresh);
                 Store.Save(settings);
                 return Token(r);
             }
         }
-        catch (OperationCanceledException) { throw new InvalidOperationException("登入沒有完成，請再按一次登入。"); }
+        catch (OperationCanceledException) { throw new InvalidOperationException(Lang.T("登入沒有完成，請再按一次登入。", "Sign-in did not finish. Press Sign in again.")); }
         finally { if (waiting == stop) waiting = null; }
     }
 
@@ -91,7 +91,7 @@ static class GoogleLogin
         if (settings.GoogleRefresh == "" || !File.Exists(ClientPath)) return null;
         using var r = await Post(Parse(File.ReadAllText(ClientPath)), new() { ["grant_type"] = "refresh_token", ["refresh_token"] = Store.Unprotect(settings.GoogleRefresh) });
         if (Text(r, "access_token") != null) return Token(r);
-        if (Text(r, "error") != "invalid_grant") throw new InvalidOperationException("Google 暫時無法更新登入：" + Text(r, "error"));
+        if (Text(r, "error") != "invalid_grant") throw new InvalidOperationException(Lang.T("Google 暫時無法更新登入：", "Google couldn't renew the sign-in: ") + Text(r, "error"));
         settings.GoogleRefresh = "";
         Store.Save(settings);
         return null;
@@ -110,6 +110,6 @@ static class GoogleLogin
             using var res = await http.PostAsync(client.TokenUri, new FormUrlEncodedContent(form));
             return JsonDocument.Parse(await res.Content.ReadAsStringAsync());
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { throw new InvalidOperationException("連不上 Google，請檢查網路後再試。"); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { throw new InvalidOperationException(Lang.T("連不上 Google，請檢查網路後再試。", "Can't reach Google. Check your connection and try again.")); }
     }
 }

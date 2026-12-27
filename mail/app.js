@@ -1,10 +1,10 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const PRESETS = {
-  gmail: ['imap.gmail.com', 993, 'smtp.gmail.com', 465, '到 Google 帳戶開啟兩步驟驗證後，在「應用程式密碼」產生 16 碼貼上。'],
-  icloud: ['imap.mail.me.com', 993, 'smtp.mail.me.com', 587, '到 appleid.apple.com 產生「App 專用密碼」。'],
-  yahoo: ['imap.mail.yahoo.com', 993, 'smtp.mail.yahoo.com', 465, '到 Yahoo 帳戶安全性產生「應用程式密碼」。'],
-  other: ['', 993, '', 465, 'Outlook.com / Microsoft 365 不再接受密碼登入，這版連不上。'],
+  gmail: ['imap.gmail.com', 993, 'smtp.gmail.com', 465, L('到 Google 帳戶開啟兩步驟驗證後，在「應用程式密碼」產生 16 碼貼上。')],
+  icloud: ['imap.mail.me.com', 993, 'smtp.mail.me.com', 587, L('到 appleid.apple.com 產生「App 專用密碼」。')],
+  yahoo: ['imap.mail.yahoo.com', 993, 'smtp.mail.yahoo.com', 465, L('到 Yahoo 帳戶安全性產生「應用程式密碼」。')],
+  other: ['', 993, '', 465, L('Outlook.com / Microsoft 365 不再接受密碼登入，這版連不上。')],
 };
 let state, account = null, folders = [], folder = 'INBOX', listing = { rows: [], total: 0, validity: 0 };
 let limit = 200, query = '', current = null, loadSeq = 0, viewSeq = 0, category = '', snoozeView = false;
@@ -48,8 +48,8 @@ function toast(text, label, action, ms = 5000) {
 const fail = e => toast(e.message, null, null, 8000);
 const when = ms => {
   const d = new Date(ms), now = new Date();
-  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
-    : d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : d.toLocaleDateString('zh-TW');
+  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
+    : d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : d.toLocaleDateString(LOCALE);
 };
 const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -89,7 +89,7 @@ const colorOf = label => state.labelColors[label] || COLORS[hue(label) % COLORS.
 function chip(label, onRemove) {
   const c = el('span', { className: 'chip', textContent: label });
   c.style.setProperty('--c', colorOf(label));
-  if (onRemove) c.append(el('button', { textContent: '×', ariaLabel: '移除標籤 ' + label, onclick: onRemove }));
+  if (onRemove) c.append(el('button', { textContent: '×', ariaLabel: L('移除標籤 ') + label, onclick: onRemove }));
   return c;
 }
 const iconButton = (name, title, onclick, cls = '') => el('button', { className: 'icon', title, ariaLabel: title, onclick: e => { e.stopPropagation(); onclick(e); } }, icon(name, cls));
@@ -138,7 +138,7 @@ async function openFolder(path, tab) {
 async function refresh() {
   if (!account || snoozeView) return;
   const acc = account, path = folder, seq = ++loadSeq, q = query;
-  $('#status').textContent = q ? '搜尋中…' : '收信中…';
+  $('#status').textContent = q ? L('搜尋中…') : L('收信中…');
   try {
     const list = q ? await call('search', { account: acc, folder: path, query: q })
                    : await call('list', { account: acc, folder: path, limit, category });
@@ -150,9 +150,9 @@ async function refresh() {
     if (seq !== loadSeq) return;
     folders = f;
     renderFolders(); renderList();
-    $('#status').textContent = q ? `找到 ${list.rows.length} 封` : `共 ${list.total} 封`;
+    $('#status').textContent = q ? L`找到 ${list.rows.length} 封` : L`共 ${list.total} 封`;
   } catch (e) {
-    if (seq === loadSeq) $('#status').textContent = '連線失敗（顯示的是上次的內容）：' + e.message;
+    if (seq === loadSeq) $('#status').textContent = L('連線失敗（顯示的是上次的內容）：') + e.message;
     return false;
   }
 }
@@ -168,7 +168,7 @@ async function prefetch(seq) {
   } catch { /* 點開時會再下載一次並顯示錯誤 */ }
 }
 
-const ROLE_NAMES = { inbox: '收件匣', starred: '已加星號', important: '重要郵件', sent: '寄件備份', drafts: '草稿', archive: '封存', all: '所有郵件', junk: '垃圾郵件', trash: '垃圾桶' };
+const ROLE_NAMES = { inbox: L('收件匣'), starred: L('已加星號'), important: L('重要郵件'), sent: L('寄件備份'), drafts: L('草稿'), archive: L('封存'), all: L('所有郵件'), junk: L('垃圾郵件'), trash: L('垃圾桶') };
 const ROLE_ICONS = { inbox: 'inbox', starred: 'star', important: 'tag', sent: 'send', drafts: 'file', archive: 'archive', all: 'archive', junk: 'junk', trash: 'trash' };
 const folderName = f => ROLE_NAMES[f.role] || f.name;
 
@@ -191,7 +191,7 @@ function toggleFold(path) {
 }
 function foldButton(path, name, open, ...content) {
   const b = el('button', { className: path ? 'fold' : 'heading', ariaExpanded: open, onclick: () => toggleFold(path) }, icon('chevron'), ...content);
-  if (path) b.ariaLabel = (open ? '收合' : '展開') + name;
+  if (path) b.ariaLabel = (open ? L('收合') : L('展開')) + name;
   b.dataset.fold = path;
   return b;
 }
@@ -205,7 +205,7 @@ function branches(item) {
   const walk = (path, depth) => (children.get(path) || []).flatMap(f => {
     const n = item(f), box = el('div', { className: 'branch' },
       children.has(f.path) ? foldButton(f.path, folderName(f), !!open[f.path]) : el('span', { className: 'fold' }), n,
-      iconButton('dots', `「${folderName(f)}」的選項`, e => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ clientX: r.left, clientY: r.bottom }, f); }));
+      iconButton('dots', L`「${folderName(f)}」的選項`, e => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ clientX: r.left, clientY: r.bottom }, f); }));
     n.classList.toggle('unread', unread(f)); // 收合時，底下有未讀也看得出來
     box.style.setProperty('--depth', depth);
     return [box, ...(open[f.path] ? walk(f.path, depth + 1) : [])];
@@ -228,18 +228,18 @@ function renderFolders() {
   const snoozed = state.snoozes.filter(x => x.account === account);
   const system = folders.filter(f => f.role !== '').map(item);
   if (account) {
-    const snooze = navItem(icon('clock'), '稍後提醒', snoozed.length, snoozeView, () => { snoozeView = true; checked.clear(); clearView(); renderFolders(); renderTabs(); renderList(); });
+    const snooze = navItem(icon('clock'), L('稍後提醒'), snoozed.length, snoozeView, () => { snoozeView = true; checked.clear(); clearView(); renderFolders(); renderTabs(); renderList(); });
     dropTarget(snooze, keys => snoozeMenu(lastDrop, keys));
     system.splice(1, 0, snooze);
   }
-  const kind = gmail() ? '標籤' : '資料夾';
+  const kind = gmail() ? L('標籤') : L('資料夾');
   $('#folders').replaceChildren(...system,
     ...(folders.length ? [el('div', { className: 'section' }, foldButton('', kind, folds()[''], kind),
-      iconButton('plus', '新增' + kind, () => newFolder()))] : []),
+      iconButton('plus', L`新增${kind}`, () => newFolder()))] : []),
     ...branches(item));
 }
 
-const TABS = [['primary', '主要'], ['promotions', '促銷'], ['social', '社群'], ['updates', '更新'], ['', '全部']];
+const TABS = [['primary', L('主要')], ['promotions', L('促銷')], ['social', L('社群')], ['updates', L('更新')], ['', L('全部')]];
 function renderTabs() {
   const show = gmail() && folder === 'INBOX' && !query && !snoozeView;
   $('#tabs').hidden = !show;
@@ -278,21 +278,21 @@ function renderList() {
   box.replaceChildren(...all.map(t => {
     const r = t.rows[0];
     const outgoing = role() === 'sent' || role() === 'drafts';
-    const names = outgoing ? '給 ' + r.to : [...new Set(t.rows.map(x => x.from).reverse())].join('、');
+    const names = outgoing ? L('給 ') + r.to : [...new Set(t.rows.map(x => x.from).reverse())].join(L('、'));
     const star = t.rows.some(x => x.star);
     const face = avatar(outgoing ? r.to : r.from);
-    face.title = '勾選';
+    face.title = L('勾選');
     face.onclick = e => { e.stopPropagation(); toggle(t.key); };
     if (checked.has(t.key)) face.textContent = '✓';
     const row = el('div', { className: 'row' + (current === t.key ? ' on' : '') + (checked.has(t.key) ? ' checked' : '') + (t.rows.some(x => x.unread) ? ' unread' : ''), role: 'option', tabIndex: 0, ariaSelected: current === t.key, draggable: true },
       face,
       el('div', { className: 'text' },
         el('div', { className: 'top' }, el('div', { className: 'who', textContent: names + (t.rows.length > 1 ? ` (${t.rows.length})` : '') }), el('div', { className: 'when', textContent: when(r.date) })),
-        el('div', { className: 'subject', textContent: r.subject || '（無主旨）' }),
+        el('div', { className: 'subject', textContent: r.subject || L('（無主旨）') }),
         el('div', { className: 'tags' }, ...labelsOf(t).map(l => chip(l)), t.rows.some(x => x.attach) ? icon('clip') : null, star ? icon('star', 'on') : null)),
       el('div', { className: 'hoverbar' },
-        iconButton('archive', '封存', () => act('archive', [t.key])), iconButton('trash', '刪除', () => act('trash', [t.key])),
-        iconButton('clock', '稍後提醒', e => snoozeMenu(e, [t.key])), iconButton('star', '星號', () => act('star', [t.key]), star ? 'on' : '')));
+        iconButton('archive', L('封存'), () => act('archive', [t.key])), iconButton('trash', L('刪除'), () => act('trash', [t.key])),
+        iconButton('clock', L('稍後提醒'), e => snoozeMenu(e, [t.key])), iconButton('star', L('星號'), () => act('star', [t.key]), star ? 'on' : '')));
     row.onclick = e => e.ctrlKey ? toggle(t.key) : openThread(t.key).catch(fail);
     row.oncontextmenu = e => { e.preventDefault(); rowMenu(e, checked.has(t.key) ? [...checked] : [t.key]); };
     row.ondragstart = e => {
@@ -305,17 +305,17 @@ function renderList() {
     row.dataset.key = t.key;
     return row;
   }));
-  if (!all.length) box.append(el('p', { className: 'empty' }, icon('inbox'), account ? '這裡沒有信' : '還沒有帳號'));
+  if (!all.length) box.append(el('p', { className: 'empty' }, icon('inbox'), account ? L('這裡沒有信') : L('還沒有帳號')));
   if (!query && listing.rows.length < listing.total)
-    box.append(el('button', { className: 'more', textContent: '載入更多', onclick: () => { limit += 200; refresh(); } }));
+    box.append(el('button', { className: 'more', textContent: L('載入更多'), onclick: () => { limit += 200; refresh(); } }));
   box.scrollTop = top;
   const bulk = $('#bulk');
   bulk.hidden = !checked.size;
   const sel = () => [...checked];
-  bulk.replaceChildren(el('span', { textContent: `已選 ${checked.size}` }),
-    iconButton('archive', '封存', () => act('archive', sel())), iconButton('trash', '刪除', () => act('trash', sel())),
-    iconButton('mail', '標為已讀', () => act('read', sel())), iconButton('tag', gmail() ? '標籤' : '移到', e => labelMenu(e, sel())),
-    iconButton('dots', '更多', e => rowMenu(e, sel())));
+  bulk.replaceChildren(el('span', { textContent: L`已選 ${checked.size}` }),
+    iconButton('archive', L('封存'), () => act('archive', sel())), iconButton('trash', L('刪除'), () => act('trash', sel())),
+    iconButton('mail', L('標為已讀'), () => act('read', sel())), iconButton('tag', gmail() ? L('標籤') : L('移到'), e => labelMenu(e, sel())),
+    iconButton('dots', L('更多'), e => rowMenu(e, sel())));
 }
 
 function renderSnoozed() {
@@ -325,10 +325,10 @@ function renderSnoozed() {
     el('div', { className: 'text' },
       el('div', { className: 'who', textContent: x.from }),
       el('div', { className: 'subject', textContent: x.subject }),
-      el('div', { className: 'when', textContent: '提醒時間 ' + new Date(x.until).toLocaleString('zh-TW') })),
-    el('button', { textContent: '取消', onclick: async () => { applyState(await call('snooze', { account, thread: x.thread, until: 0 })); renderFolders(); renderList(); } }))));
-  if (!items.length) $('#list').append(el('p', { className: 'empty' }, icon('clock'), '沒有等著提醒的信'));
-  $('#status').textContent = '稍後提醒只記在這台電腦';
+      el('div', { className: 'when', textContent: L('提醒時間 ') + new Date(x.until).toLocaleString(LOCALE) })),
+    el('button', { textContent: L('取消'), onclick: async () => { applyState(await call('snooze', { account, thread: x.thread, until: 0 })); renderFolders(); renderList(); } }))));
+  if (!items.length) $('#list').append(el('p', { className: 'empty' }, icon('clock'), L('沒有等著提醒的信')));
+  $('#status').textContent = L('稍後提醒只記在這台電腦');
 }
 
 // ---- 拖曳、右鍵選單、標籤 ----
@@ -352,7 +352,7 @@ function dropOn(f, keys) {
   if (f.role === 'starred') return act('star', keys, true);
   if (f.role === 'trash') return act('trash', keys);
   if (f.role === 'junk') return act('junk', keys);
-  if (f.role === 'sent' || f.role === 'drafts') return toast('不能移到' + folderName(f));
+  if (f.role === 'sent' || f.role === 'drafts') return toast(L('不能移到') + folderName(f));
   return act('move', keys, f.path);
 }
 
@@ -370,7 +370,7 @@ async function setLabel(keys, label, on) {
     rows.forEach(r => r.labels = on ? [...new Set([...(r.labels || []), label])] : (r.labels || []).filter(l => l !== label));
     checked.clear(); renderList();
     if (keys.includes(current)) openThread(current).catch(fail);
-    toast(on ? `已加上「${label}」` : `已移除「${label}」`, on ? '復原' : null, on ? () => setLabel(keys, label, false) : null);
+    toast(on ? L`已加上「${label}」` : L`已移除「${label}」`, on ? L('復原') : null, on ? () => setLabel(keys, label, false) : null);
   } catch (e) { fail(e); }
 }
 
@@ -391,38 +391,38 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('#menu')) cl
 function labelMenu(e, keys) {
   const at = { clientX: e.clientX, clientY: e.clientY };
   if (!gmail())
-    return menu(at, el('div', { className: 'section', textContent: '移到' }),
+    return menu(at, el('div', { className: 'section', textContent: L('移到') }),
       ...folders.filter(f => f.path !== folder && !['sent', 'drafts'].includes(f.role)).map(f => entry(ROLE_ICONS[f.role] || 'folder', folderName(f), () => act('move', keys, f.path))),
-      entry('plus', '新增資料夾', () => newFolder(path => act('move', keys, path))));
+      entry('plus', L('新增資料夾'), () => newFolder(path => act('move', keys, path))));
   const picked = keys.map(thread).filter(Boolean);
-  menu(at, el('div', { className: 'section', textContent: '標籤' }),
+  menu(at, el('div', { className: 'section', textContent: L('標籤') }),
     ...userFolders().map(f => {
       const has = picked.every(t => labelsOf(t).includes(f.path));
       return entry('tag', f.name, () => setLabel(keys, f.path, !has), has ? '✓' : '');
     }),
-    entry('plus', '新增標籤', () => newFolder(path => setLabel(keys, path, true))));
+    entry('plus', L('新增標籤'), () => newFolder(path => setLabel(keys, path, true))));
 }
 
 function rowMenu(e, keys) {
   const at = { clientX: e.clientX, clientY: e.clientY };
   menu(at,
-    entry('archive', '封存', () => act('archive', keys)),
-    entry('trash', '刪除', () => act('trash', keys)),
-    entry('junk', '標為垃圾郵件', () => act('junk', keys)),
-    entry('mail', '標為已讀', () => act('read', keys)),
-    entry('mail', '標為未讀', () => act('unread', keys)),
-    entry('star', '加上／取消星號', () => act('star', keys)),
-    keys.length === 1 && entry('todo', '記成待辦或行程', () => toButler(keys[0])),
-    entry('clock', '稍後提醒…', () => snoozeMenu(at, keys)),
-    entry('tag', gmail() ? '標籤…' : '移到…', () => labelMenu(at, keys)));
+    entry('archive', L('封存'), () => act('archive', keys)),
+    entry('trash', L('刪除'), () => act('trash', keys)),
+    entry('junk', L('標為垃圾郵件'), () => act('junk', keys)),
+    entry('mail', L('標為已讀'), () => act('read', keys)),
+    entry('mail', L('標為未讀'), () => act('unread', keys)),
+    entry('star', L('加上／取消星號'), () => act('star', keys)),
+    keys.length === 1 && entry('todo', L('記成待辦或行程'), () => toButler(keys[0])),
+    entry('clock', L('稍後提醒…'), () => snoozeMenu(at, keys)),
+    entry('tag', gmail() ? L('標籤…') : L('移到…'), () => labelMenu(at, keys)));
 }
 
 function snoozeMenu(e, keys) {
-  if (folder !== 'INBOX') return toast('稍後提醒只能用在收件匣');
+  if (folder !== 'INBOX') return toast(L('稍後提醒只能用在收件匣'));
   const at = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.getTime(); };
   const monday = (8 - new Date().getDay()) % 7 || 7;
-  const choices = [['3 小時後', Date.now() + 3 * 3600000], ['今天晚上 8 點', at(0, 20)], ['明天早上 8 點', at(1, 8)], ['下週一早上 8 點', at(monday, 8)]];
-  menu(e, el('div', { className: 'section', textContent: '稍後提醒' }),
+  const choices = [[L('3 小時後'), Date.now() + 3 * 3600000], [L('今天晚上 8 點'), at(0, 20)], [L('明天早上 8 點'), at(1, 8)], [L('下週一早上 8 點'), at(monday, 8)]];
+  menu(e, el('div', { className: 'section', textContent: L('稍後提醒') }),
     ...choices.filter(c => c[1] > Date.now()).map(([text, until]) => entry('clock', text, async () => {
       for (const key of keys) {
         const t = thread(key);
@@ -431,7 +431,7 @@ function snoozeMenu(e, keys) {
       checked.clear();
       if (keys.includes(current)) clearView();
       renderFolders(); renderList();
-      toast('到時候會提醒你');
+      toast(L('到時候會提醒你'));
     })));
 }
 
@@ -448,7 +448,7 @@ function ask(label, value = '') {
 async function reloadFolders() { folders = await call('folders', { account }); renderFolders(); }
 
 async function newFolder(then) {
-  const name = await ask(gmail() ? '標籤名稱' : '資料夾名稱');
+  const name = await ask(gmail() ? L('標籤名稱') : L('資料夾名稱'));
   if (!name) return;
   try {
     await call('createFolder', { account, name });
@@ -458,20 +458,20 @@ async function newFolder(then) {
 }
 
 function folderMenu(e, f) {
-  const kind = gmail() ? '標籤' : '資料夾';
+  const kind = gmail() ? L('標籤') : L('資料夾');
   const swatches = gmail() ? el('div', { className: 'swatches' }, ...COLORS.map(color => {
-    const b = el('button', { ariaLabel: '顏色 ' + color, onclick: async () => { closeMenu(); applyState(await call('labelColor', { label: f.path, color })); renderFolders(); renderList(); } });
+    const b = el('button', { ariaLabel: L('顏色 ') + color, onclick: async () => { closeMenu(); applyState(await call('labelColor', { label: f.path, color })); renderFolders(); renderList(); } });
     b.style.background = color;
     return b;
   })) : null;
   menu(e, swatches,
-    entry('edit', '重新命名', async () => {
-      const name = await ask('新名稱', f.name);
+    entry('edit', L('重新命名'), async () => {
+      const name = await ask(L('新名稱'), f.name);
       if (!name || name === f.name) return;
       try { await call('renameFolder', { account, path: f.path, name }); await reloadFolders(); await openFolder('INBOX'); } catch (err) { fail(err); }
     }),
-    entry('trash', '刪除' + kind, async () => {
-      if (!confirm(gmail() ? `刪除標籤「${f.name}」？信件不會刪掉。` : `刪除資料夾「${f.name}」？`)) return;
+    entry('trash', L`刪除${kind}`, async () => {
+      if (!confirm(gmail() ? L`刪除標籤「${f.name}」？信件不會刪掉。` : L`刪除資料夾「${f.name}」？`)) return;
       try { await call('deleteFolder', { account, path: f.path }); await openFolder('INBOX'); await reloadFolders(); } catch (err) { fail(err); }
     }));
 }
@@ -481,11 +481,11 @@ function toggle(key) { checked.has(key) ? checked.delete(key) : checked.add(key)
 // ---- 交給 Kairon：打開新增視窗，標題裡的日期時間由 Kairon 辨識 ----
 function toButler(key) {
   const r = thread(key)?.rows[0];
-  if (r) parent.postMessage({ capture: { title: r.subject || `回覆 ${r.from}`, notes: `${r.from} <${r.fromAddr}> 的信，${new Date(r.date).toLocaleDateString('zh-TW')}` } }, location.origin);
+  if (r) parent.postMessage({ capture: { title: r.subject || L`回覆 ${r.from}`, notes: L`${r.from} <${r.fromAddr}> 的信，${new Date(r.date).toLocaleDateString(LOCALE)}` } }, location.origin);
 }
 
 // ---- 讀信 ----
-function clearView() { current = null; viewSeq++; $('#view').replaceChildren(el('p', { className: 'empty' }, icon('mail'), '選一封信來讀')); }
+function clearView() { current = null; viewSeq++; $('#view').replaceChildren(el('p', { className: 'empty' }, icon('mail'), L('選一封信來讀'))); }
 const thread = key => threads().find(t => t.key === key);
 
 async function openThread(key) {
@@ -500,21 +500,21 @@ async function openThread(key) {
   const latest = rows.at(-1);
   const star = t.rows.some(r => r.star);
   const actions = el('div', { className: 'toolbar' },
-    iconButton('archive', '封存 (e)', () => act('archive', [key])), iconButton('trash', '刪除 (#)', () => act('trash', [key])),
-    iconButton('junk', '垃圾郵件', () => act('junk', [key])), iconButton('mail', '標為未讀 (u)', () => act('unread', [key])),
-    iconButton('clock', '稍後提醒 (b)', e => snoozeMenu(e, [key])), iconButton('tag', gmail() ? '標籤 (l)' : '移到 (l)', e => labelMenu(e, [key])),
-    iconButton('todo', '記成待辦或行程 (t)', () => toButler(key)),
+    iconButton('archive', L('封存 (e)'), () => act('archive', [key])), iconButton('trash', L('刪除 (#)'), () => act('trash', [key])),
+    iconButton('junk', L('垃圾郵件'), () => act('junk', [key])), iconButton('mail', L('標為未讀 (u)'), () => act('unread', [key])),
+    iconButton('clock', L('稍後提醒 (b)'), e => snoozeMenu(e, [key])), iconButton('tag', gmail() ? L('標籤 (l)') : L('移到 (l)'), e => labelMenu(e, [key])),
+    iconButton('todo', L('記成待辦或行程 (t)'), () => toButler(key)),
     el('span', { className: 'gap' }),
-    iconButton('star', '星號 (s)', e => { const b = e.currentTarget; act('star', [key]).then(() => b.classList.toggle('on', !!thread(key)?.rows.some(r => r.star))); b.classList.toggle('on'); }, star ? 'on' : ''),
-    iconButton('reply', '回覆 (r)', () => reply('reply')), iconButton('replyall', '全部回覆 (a)', () => reply('all')), iconButton('forward', '轉寄 (f)', () => reply('forward')));
+    iconButton('star', L('星號 (s)'), e => { const b = e.currentTarget; act('star', [key]).then(() => b.classList.toggle('on', !!thread(key)?.rows.some(r => r.star))); b.classList.toggle('on'); }, star ? 'on' : ''),
+    iconButton('reply', L('回覆 (r)'), () => reply('reply')), iconButton('replyall', L('全部回覆 (a)'), () => reply('all')), iconButton('forward', L('轉寄 (f)'), () => reply('forward')));
   const cards = rows.map((r, i) => {
     const content = el('div');
     const card = el('div', { className: 'msg' },
-      el('button', { className: 'head' }, avatar(r.from), el('b', { className: 'who', textContent: r.from }), el('span', { className: 'when', textContent: new Date(r.date).toLocaleString('zh-TW') })),
+      el('button', { className: 'head' }, avatar(r.from), el('b', { className: 'who', textContent: r.from }), el('span', { className: 'when', textContent: new Date(r.date).toLocaleString(LOCALE) })),
       content);
     const load = async () => {
       if (content.childElementCount) return;
-      content.append(el('div', { className: 'meta', textContent: '讀取中…' }));
+      content.append(el('div', { className: 'meta', textContent: L('讀取中…') }));
       try {
         const b = await call('read', { account: acc, folder: path, validity, uid: r.uid });
         content.replaceChildren(...renderBody(b, { account: acc, folder: path, validity, uid: r.uid }));
@@ -524,9 +524,9 @@ async function openThread(key) {
     if (i === rows.length - 1 || r.unread) load();
     return card;
   });
-  view.replaceChildren(actions, el('h1', { textContent: latest.subject || '（無主旨）' }),
+  view.replaceChildren(actions, el('h1', { textContent: latest.subject || L('（無主旨）') }),
     el('div', { className: 'tags' }, ...labelsOf(t).map(l => chip(l, () => setLabel([key], l, false)))), ...cards,
-    el('button', { className: 'quick', onclick: () => reply('reply') }, icon('reply'), `回覆 ${latest.from}…`));
+    el('button', { className: 'quick', onclick: () => reply('reply') }, icon('reply'), L`回覆 ${latest.from}…`));
   view.scrollTop = 0;
   const unread = t.rows.filter(r => r.unread);
   if (unread.length && seq === viewSeq) {
@@ -558,7 +558,7 @@ function renderBody(b, ref) {
   b.ref = ref;
   const sender = b.fromAddr.toLowerCase();
   let images = state.imageSenders.includes(sender);
-  const frame = el('iframe', { title: '信件內容', sandbox: 'allow-same-origin' });
+  const frame = el('iframe', { title: L('信件內容'), sandbox: 'allow-same-origin' });
   frame.style.height = '40px';
   paint(frame);
   frame.onload = () => {
@@ -581,19 +581,19 @@ function renderBody(b, ref) {
       e.preventDefault();
       if (a.protocol === 'mailto:') compose({ to: decodeURIComponent(a.pathname) });
       else if (a.protocol === 'http:' || a.protocol === 'https:')
-        toast('開啟 ' + a.hostname + ' ？', '開啟', () => window.open(a.href), 10000);
+        toast(L('開啟 ') + a.hostname + L(' ？'), L('開啟'), () => window.open(a.href), 10000);
     }, true);
   };
   frame.srcdoc = mailDocument(b, images);
   const bar = !images && /<img[^>]+src\s*=\s*["']?https?:|url\(\s*["']?https?:/i.test(b.html)
-    ? el('div', { className: 'bar' }, el('span', { textContent: '已擋下遠端圖片' }),
-        el('button', { textContent: '這次顯示', onclick: () => { frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }),
-        el('button', { textContent: '一律顯示這位寄件者', onclick: async () => { applyState(await call('allowImages', { sender })); frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }))
+    ? el('div', { className: 'bar' }, el('span', { textContent: L('已擋下遠端圖片') }),
+        el('button', { textContent: L('這次顯示'), onclick: () => { frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }),
+        el('button', { textContent: L('一律顯示這位寄件者'), onclick: async () => { applyState(await call('allowImages', { sender })); frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }))
     : null;
   const atts = b.attachments.length ? el('div', { className: 'atts' }, ...b.attachments.map(a =>
-    el('button', { title: '另存新檔', onclick: () => call('saveAttachment', { ...ref, index: a.index }).then(ok => ok && toast('已儲存')).catch(fail) },
+    el('button', { title: L('另存新檔'), onclick: () => call('saveAttachment', { ...ref, index: a.index }).then(ok => ok && toast(L('已儲存'))).catch(fail) },
       icon('file'), el('span', {}, a.name, el('small', { textContent: size(a.size) })), icon('download')))) : null;
-  return [el('div', { className: 'meta', textContent: `${b.fromAddr} → ${b.to}${b.cc ? '　副本：' + b.cc : ''}` }), bar, atts, frame].filter(Boolean);
+  return [el('div', { className: 'meta', textContent: `${b.fromAddr} → ${b.to}${b.cc ? L('　副本：') + b.cc : ''}` }), bar, atts, frame].filter(Boolean);
 }
 
 // ---- 信件操作 ----
@@ -614,7 +614,7 @@ async function act(what, keys, target) {
       catch (e) { rows.forEach((r, i) => r[field] = before[i]); renderList(); throw e; }
       return;
     }
-    if (what === 'trash' && role() === 'trash' && !confirm(`永久刪除 ${uids.length} 封信？無法復原。`)) return;
+    if (what === 'trash' && role() === 'trash' && !confirm(L`永久刪除 ${uids.length} 封信？無法復原。`)) return;
     const order = visibleThreads().map(t => t.key);
     const next = order.slice(order.indexOf(keys[0]) + 1).find(k => !keys.includes(k));
     const here = () => ref.account === account && ref.folder === folder;
@@ -632,7 +632,7 @@ async function act(what, keys, target) {
     catch (e) { if (here()) { listing = before; renderList(); } throw e; }
     if (!here()) return;
     drop(); // 等待時清單可能剛好更新，把信又帶回來
-    toast({ archive: '已封存', trash: '已刪除', junk: '已移到垃圾郵件', move: '已移動' }[what]);
+    toast({ archive: L('已封存'), trash: L('已刪除'), junk: L('已移到垃圾郵件'), move: L('已移動') }[what]);
   } catch (e) { fail(e); }
 }
 
@@ -644,7 +644,7 @@ const draftKey = () => 'draft-' + account;
 function compose(init) {
   if (!account) return;
   const saved = localStorage.getItem(draftKey());
-  const resume = saved && (!init || !confirm('有一封沒寄的草稿，要用新信蓋掉嗎？'));
+  const resume = saved && (!init || !confirm(L('有一封沒寄的草稿，要用新信蓋掉嗎？')));
   if (resume) init = JSON.parse(saved);
   const sig = state.accounts.find(a => a.id === account).signature;
   draft = { account, files: [], forward: null, inReplyTo: '', references: [], html: sig ? `<p><br></p><p>-- <br>${esc(sig).replace(/\n/g, '<br>')}</p>` : '', ...init };
@@ -690,7 +690,7 @@ async function reply(kind) {
   const source = new DOMParser().parseFromString(b.html || `<pre>${esc(b.text)}</pre>`, 'text/html');
   source.querySelectorAll('style,script,img,form,input,button,iframe,object,embed,link,meta,svg,video,audio,base').forEach(n => n.remove());
   source.body.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (!(a.name === 'href' && /^(https?|mailto):/i.test(a.value))) n.removeAttribute(a.name); }));
-  const quote = `<p><br></p><p>${new Date(b.date).toLocaleString('zh-TW')}，${esc(b.from)} &lt;${esc(b.fromAddr)}&gt; 寫道：</p><blockquote>${source.body.innerHTML}</blockquote>`;
+  const quote = `<p><br></p><p>${L`${new Date(b.date).toLocaleString(LOCALE)}，${esc(b.from)} &lt;${esc(b.fromAddr)}&gt; 寫道：`}</p><blockquote>${source.body.innerHTML}</blockquote>`;
   const prefix = (p, s) => s.toLowerCase().startsWith(p.toLowerCase()) ? s : p + ' ' + s;
   const sig = state.accounts.find(a => a.id === account).signature;
   const html = (sig ? `<p><br></p><p>-- <br>${esc(sig).replace(/\n/g, '<br>')}</p>` : '') + quote;
@@ -706,8 +706,8 @@ const splitAddresses = s => (s.match(/(?:"(?:\\.|[^"\\])*"|[^,"])+/g) || []).map
 
 function send() {
   const d = snapshot();
-  if (![d.to, d.cc, d.bcc].some(x => x.trim())) return toast('還沒填收件人');
-  if (!d.subject.trim() && !confirm('沒有主旨，仍要寄出？')) return;
+  if (![d.to, d.cc, d.bcc].some(x => x.trim())) return toast(L('還沒填收件人'));
+  if (!d.subject.trim() && !confirm(L('沒有主旨，仍要寄出？'))) return;
   const message = {
     account: d.account, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject,
     html: d.html, text: $('#editor').innerText, files: d.files.map(f => f.path),
@@ -720,19 +720,19 @@ function send() {
   $('#composer').close();
   // 5 秒內可以收回
   const timer = setTimeout(async () => {
-    toast('寄送中…', null, null, 60000);
+    toast(L('寄送中…'), null, null, 60000);
     try {
       await call('send', message);
       if (localStorage.getItem(key) === backup) localStorage.removeItem(key);
-      toast('已寄出');
-    } catch (e) { toast('寄不出去，草稿還在：' + e.message, '打開草稿', () => compose(), 15000); }
+      toast(L('已寄出'));
+    } catch (e) { toast(L('寄不出去，草稿還在：') + e.message, L('打開草稿'), () => compose(), 15000); }
   }, 5000);
-  toast('5 秒後寄出', '收回', () => { clearTimeout(timer); localStorage.removeItem(key); compose(JSON.parse(backup)); opened = ''; saveDraft(); }, 5000);
+  toast(L('5 秒後寄出'), L('收回'), () => { clearTimeout(timer); localStorage.removeItem(key); compose(JSON.parse(backup)); opened = ''; saveDraft(); }, 5000);
 }
 
 $('#send').onclick = send;
-$('#close').onclick = () => { const kept = saveDraft(); $('#composer').close(); if (kept) toast('草稿存在本機，按「寫信」繼續'); };
-$('#discard').onclick = () => { if (JSON.stringify(snapshot()) === opened || confirm('捨棄這封信？')) { localStorage.removeItem('draft-' + draft.account); draft = null; $('#composer').close(); } };
+$('#close').onclick = () => { const kept = saveDraft(); $('#composer').close(); if (kept) toast(L('草稿存在本機，按「寫信」繼續')); };
+$('#discard').onclick = () => { if (JSON.stringify(snapshot()) === opened || confirm(L('捨棄這封信？'))) { localStorage.removeItem('draft-' + draft.account); draft = null; $('#composer').close(); } };
 $('#composer').addEventListener('cancel', saveDraft);
 $('#composer').addEventListener('input', saveDraft);
 $('#composer').addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') send(); });
@@ -757,7 +757,7 @@ addform.onsubmit = async e => {
   const v = Object.fromEntries(new FormData(addform));
   delete v.preset;
   v.imapPort = +v.imapPort || 993; v.smtpPort = +v.smtpPort || 465;
-  $('#addbtn').disabled = true; $('#addbtn').textContent = '登入中…'; $('#adderror').textContent = '';
+  $('#addbtn').disabled = true; $('#addbtn').textContent = L('登入中…'); $('#adderror').textContent = '';
   try {
     const s = await call('addAccount', v);
     applyState(s);
@@ -765,8 +765,8 @@ addform.onsubmit = async e => {
     $('#setup').close();
     await selectAccount(s.accounts.at(-1).id);
     $('#account').value = account;
-  } catch (err) { $('#adderror').textContent = '登入失敗：' + err.message; }
-  finally { $('#addbtn').disabled = false; $('#addbtn').textContent = '登入'; }
+  } catch (err) { $('#adderror').textContent = L('登入失敗：') + err.message; }
+  finally { $('#addbtn').disabled = false; $('#addbtn').textContent = L('登入'); }
 };
 
 $('#settings').onclick = () => {
@@ -779,7 +779,7 @@ $('#saveprefs').onclick = async () => {
 };
 $('#addmore').onclick = () => { $('#prefs').close(); showSetup(); };
 $('#remove').onclick = async () => {
-  if (!confirm('從這台電腦移除這個帳號？伺服器上的信不會動。')) return;
+  if (!confirm(L('從這台電腦移除這個帳號？伺服器上的信不會動。'))) return;
   localStorage.removeItem(draftKey());
   $('#prefs').close();
   applyState(await call('removeAccount', { account }));
@@ -816,9 +816,9 @@ function onKey(e) {
 }
 document.addEventListener('keydown', onKey);
 
-$('#compose').append(icon('edit'), '寫信');
-$('#settings').append(icon('gear'), el('span', { textContent: '信件設定' }));
-$('#attach').append(icon('clip'), '附件');
+$('#compose').append(icon('edit'), L('寫信'));
+$('#settings').append(icon('gear'), el('span', { textContent: L('信件設定') }));
+$('#attach').append(icon('clip'), L('附件'));
 document.querySelector('[data-icon=search]').append(icon('search'));
 (async () => {
   applyState(await call('state'));

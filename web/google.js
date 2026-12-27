@@ -49,10 +49,10 @@ export function finishLogin() {
   history.replaceState(null, '', location.pathname + (sessionStorage.getItem('view') || ''));
   const expected = sessionStorage.getItem('state');
   sessionStorage.removeItem('state');
-  if (q.get('state') !== expected) return '登入驗證不符，請再登入一次。';
-  if (q.has('error')) return q.get('error') === 'access_denied' ? '你取消了授權。' : '請重新登入 Google。';
+  if (q.get('state') !== expected) return L('登入驗證不符，請再登入一次。');
+  if (q.has('error')) return q.get('error') === 'access_denied' ? L('你取消了授權。') : L('請重新登入 Google。');
   const granted = (q.get('scope') || '').split(' ');
-  if (!SCOPES.every(s => granted.includes(s))) return '授權不完整。登入時請把待辦和日曆的權限都勾選。';
+  if (!SCOPES.every(s => granted.includes(s))) return L('授權不完整。登入時請把待辦和日曆的權限都勾選。');
   token = { value: q.get('access_token'), exp: Date.now() + q.get('expires_in') * 1000 };
   localStorage.setItem('token', JSON.stringify(token));
   return 'ok';
@@ -76,7 +76,7 @@ async function api(url, { method = 'GET', body, query } = {}) {
       body: body && JSON.stringify(body),
     });
   } catch {
-    throw new Error('連不上 Google，請檢查網路後再試。');
+    throw new Error(L('連不上 Google，請檢查網路後再試。'));
   }
   if (res.status === 401) {
     token = null;
@@ -85,7 +85,7 @@ async function api(url, { method = 'GET', body, query } = {}) {
   }
   if (!res.ok) {
     const detail = (await res.json().catch(() => null))?.error?.message;
-    throw new Error(`Google 沒有接受這個操作（${res.status}）${detail ? '：' + detail : ''}`);
+    throw new Error(L`Google 沒有接受這個操作（${res.status}）${detail ? '：' + detail : ''}`);
   }
   return res.status === 204 ? null : res.json();
 }
@@ -111,7 +111,7 @@ export async function getTodos() {
   const found = await Promise.all(lists.flatMap(l => [{ showCompleted: false }, { showCompleted: true, showHidden: true, completedMin }].map(async q =>
     (await all(`${TASKS}lists/${enc(l.id)}/tasks`, { ...q, maxResults: 100 }))
       .filter(t => (t.status === 'completed') === q.showCompleted)
-      .map(t => ({ id: t.id, list: l.id, title: t.title || '（沒有標題）', due: (t.due || '').slice(0, 10), ...splitTags(t.notes || ''), done: q.showCompleted })))));
+      .map(t => ({ id: t.id, list: l.id, title: t.title || L('（沒有標題）'), due: (t.due || '').slice(0, 10), ...splitTags(t.notes || ''), done: q.showCompleted })))));
   return found.flat();
 }
 export const addTodo = t => api(TASKS + 'lists/@default/tasks', { method: 'POST', body: { title: t.title, notes: joinTags(t.notes || '', t.tags || []), due: due(t.due) } });
@@ -136,7 +136,7 @@ export async function getEvents(cals, from, to) {
       timeMin: midnight(from).toISOString(), timeMax: midnight(to).toISOString(),
     })).map(e => ({
       id: e.id, cal: c.id, key: c.id + '|' + e.id,
-      title: e.summary || '（沒有標題）',
+      title: e.summary || L('（沒有標題）'),
       allDay: !!e.start.date,
       start: e.start.date || e.start.dateTime,
       end: e.end.date || e.end.dateTime,

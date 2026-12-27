@@ -1,6 +1,6 @@
 // 有網路就用最新版，沒網路才用快取，所以更新後不必改版本號。只處理自己的檔案，不碰 Google 與 AI 的請求。
 const CACHE = 'butler';
-const FILES = ['./', 'style.css', 'app.js', 'google.js', 'ai.js', 'logic.js', 'demo.js', 'kai.woff2', 'config.js', 'host.js', 'vendor/anthropic.js', 'manifest.webmanifest', 'icon-192.png'];
+const FILES = ['./', 'style.css', 'app.js', 'google.js', 'ai.js', 'logic.js', 'demo.js', 'kai.woff2', 'config.js', 'host.js', 'i18n.js', 'vendor/anthropic.js', 'manifest.webmanifest', 'icon-192.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

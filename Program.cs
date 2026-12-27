@@ -11,7 +11,7 @@ static class Program
     static void Main()
     {
         using var mutex = new Mutex(true, "LiteMail-" + Store.Hash(AppContext.BaseDirectory.ToLowerInvariant()), out var first);
-        if (!first) { MessageBox.Show("Kairon 已經開著了（看一下右下角的系統匣）。", "Kairon"); return; }
+        if (!first) { MessageBox.Show(Lang.T("Kairon 已經開著了（看一下右下角的系統匣）。", "Kairon is already running (check the system tray)."), "Kairon"); return; }
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
     }
@@ -41,8 +41,8 @@ sealed class MainForm : Form
         Controls.Add(web);
         Resize += (_, _) => SyncFrame();
         var menu = new ContextMenuStrip();
-        menu.Items.Add("開啟", null, (_, _) => Reveal());
-        menu.Items.Add("結束", null, (_, _) => { quitting = true; Close(); });
+        menu.Items.Add(Lang.T("開啟", "Open"), null, (_, _) => Reveal());
+        menu.Items.Add(Lang.T("結束", "Quit"), null, (_, _) => { quitting = true; Close(); });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Reveal();
         tray.BalloonTipClicked += (_, _) => Reveal();
@@ -105,7 +105,7 @@ sealed class MainForm : Form
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Dir, "webview"));
             await web.EnsureCoreWebView2Async(env);
         }
-        catch (Exception e) { MessageBox.Show("WebView2 啟動失敗：" + e.Message, "Kairon"); quitting = true; Close(); return; }
+        catch (Exception e) { MessageBox.Show(Lang.T("WebView2 啟動失敗：", "WebView2 failed to start: ") + e.Message, "Kairon"); quitting = true; Close(); return; }
         var core = web.CoreWebView2;
         core.SetVirtualHostNameToFolderMapping("app.litemail", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Deny);
         core.Settings.AreDefaultContextMenusEnabled = true;
@@ -137,7 +137,7 @@ sealed class MainForm : Form
             {
                 settings.Snoozes.RemoveAll(due.Contains);
                 Store.Save(settings);
-                tray.ShowBalloonTip(5000, "稍後提醒", due.Count == 1 ? $"{due[0].From}：{due[0].Subject}" : $"{due.Count} 封信到時間了", ToolTipIcon.None);
+                tray.ShowBalloonTip(5000, Lang.T("稍後提醒", "Snoozed mail"), due.Count == 1 ? Lang.T($"{due[0].From}：{due[0].Subject}", $"{due[0].From}: {due[0].Subject}") : Lang.T($"{due.Count} 封信到時間了", $"{due.Count} messages are due"), ToolTipIcon.None);
                 web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = "snooze", snoozes = settings.Snoozes }, Store.Json));
             }
             foreach (var box in boxes.Values.ToArray())
@@ -146,8 +146,8 @@ sealed class MainForm : Form
                 {
                     var fresh = await box.CheckNew();
                     if (fresh.Count == 0) continue;
-                    tray.ShowBalloonTip(5000, fresh.Count == 1 ? fresh[0].From : $"{fresh.Count} 封新信",
-                        fresh[0].Subject is { Length: > 0 } s ? s : "（無主旨）", ToolTipIcon.None);
+                    tray.ShowBalloonTip(5000, fresh.Count == 1 ? fresh[0].From : Lang.T($"{fresh.Count} 封新信", $"{fresh.Count} new messages"),
+                        fresh[0].Subject is { Length: > 0 } s ? s : Lang.T("（無主旨）", "(no subject)"), ToolTipIcon.None);
                     web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = "new", account = box.Account.Id }, Store.Json));
                 }
                 catch (Exception e) { Debug.WriteLine(e); } // 沒網路時下次再試
@@ -243,8 +243,8 @@ sealed class MainForm : Form
             case "googleLogin":
                 if (!File.Exists(GoogleLogin.ClientPath))
                 {
-                    using var pick = new OpenFileDialog { Title = "選擇從 Google 下載的用戶端檔案（client_secret_….json）", Filter = "JSON|*.json" };
-                    if (pick.ShowDialog(this) != DialogResult.OK) throw new InvalidOperationException("第一次登入要先選 Google 用戶端檔案，申請方法在 README.md。");
+                    using var pick = new OpenFileDialog { Title = Lang.T("選擇從 Google 下載的用戶端檔案（client_secret_….json）", "Choose the client file downloaded from Google (client_secret_….json)"), Filter = "JSON|*.json" };
+                    if (pick.ShowDialog(this) != DialogResult.OK) throw new InvalidOperationException(Lang.T("第一次登入要先選 Google 用戶端檔案，申請方法在 README.md。", "The first sign-in needs a Google client file. See README.md."));
                     GoogleLogin.SaveClient(pick.FileName);
                 }
                 var signedIn = await GoogleLogin.Login(settings, S("hint"), OpenLink);
@@ -267,7 +267,7 @@ sealed class MainForm : Form
             case "version": return $"v{typeof(Program).Assembly.GetName().Version!.ToString(3)}w"; // w 是 Windows 版
             case "googleRenew": return await GoogleLogin.Renew(settings);
             case "googleLogout": settings.GoogleRefresh = ""; Store.Save(settings); return true;
-            default: throw new InvalidOperationException("未知指令 " + cmd);
+            default: throw new InvalidOperationException(Lang.T("未知指令 ", "Unknown command ") + cmd);
         }
     }
 
@@ -276,8 +276,8 @@ sealed class MainForm : Form
         var account = a.Deserialize<Account>(Store.Json)!;
         var password = a.GetProperty("password").GetString() ?? "";
         account.Email = account.Email.Trim();
-        if (!MailboxAddress.TryParse(account.Email, out _) || !account.Email.Contains('@')) throw new InvalidOperationException("Email 格式不對");
-        if (password == "" || account.ImapHost == "" || account.SmtpHost == "") throw new InvalidOperationException("密碼和伺服器都要填");
+        if (!MailboxAddress.TryParse(account.Email, out _) || !account.Email.Contains('@')) throw new InvalidOperationException(Lang.T("Email 格式不對", "Invalid email address"));
+        if (password == "" || account.ImapHost == "" || account.SmtpHost == "") throw new InvalidOperationException(Lang.T("密碼和伺服器都要填", "Password and servers are required"));
         if (account.User.Trim() == "") account.User = account.Email;
         // Google 顯示的應用程式密碼中間有空格
         if (account.ImapHost == "imap.gmail.com") password = password.Replace(" ", "");
@@ -301,11 +301,11 @@ sealed class MainForm : Form
         {
             if (text.Trim().Trim(',', ';') == "") return;
             if (!InternetAddressList.TryParse(text.Replace(';', ',').Trim().Trim(','), out var parsed) || parsed.Mailboxes.Any(x => !x.Address.Contains('@')))
-                throw new InvalidOperationException("收件人格式不對：" + text);
+                throw new InvalidOperationException(Lang.T("收件人格式不對：", "Invalid recipient: ") + text);
             list.AddRange(parsed);
         }
         Add(msg.To, S("to")); Add(msg.Cc, S("cc")); Add(msg.Bcc, S("bcc"));
-        if (msg.To.Count + msg.Cc.Count + msg.Bcc.Count == 0) throw new InvalidOperationException("還沒填收件人");
+        if (msg.To.Count + msg.Cc.Count + msg.Bcc.Count == 0) throw new InvalidOperationException(Lang.T("還沒填收件人", "Add a recipient"));
         msg.MessageId = MimeUtils.GenerateMessageId(box.Account.Email.Split('@')[1]);
         if (S("inReplyTo") != "")
         {
