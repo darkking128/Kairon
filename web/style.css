@@ -267,6 +267,53 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 [data-view=butler] #toast { bottom: auto; top: 5rem; }
 
 @media (max-width: 59.99rem) { #notice:not([hidden]) ~ section header { padding-top: .75rem; } }
+/* 手機：一週是清單，待辦依標籤分卡（電腦版不套用） */
+@media (max-width: 59.99rem) {
+  #progress, #tagBar { display: none; }
+  #agenda .day { display: block; padding: 1rem 0 .5rem; }
+  #agenda .day h2 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: 700; }
+  #agenda .day:first-child h2 { color: var(--gold); }
+  #agenda .day > div { gap: 0; }
+  #agenda .event { display: flex; flex-direction: row; align-items: center; gap: .6rem; min-height: 3.1rem; padding: .35rem 0; border: 0; border-radius: 8px; background: none; font-size: 1.18rem; translate: none; }
+  #agenda .event time { flex: none; width: 3.2rem; font-size: 1rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #agenda .event b { flex: 1; min-width: 0; padding-left: .7rem; border-left: 4px solid var(--c); font-weight: 500; overflow-wrap: anywhere; }
+  #agenda .event small { display: none; }
+  #agenda .event em { font-size: .9rem; }
+  #agenda .done { width: 3.2rem; }
+  #agenda .todo .item { font-size: 1.18rem; }
+  #agenda > .quiet { padding: .9rem 0; }
+  .tagCard { --tile: color-mix(in srgb, var(--ink) 6%, var(--paper)); margin-bottom: .85rem; padding: .6rem .75rem .25rem; border-radius: 16px; background: var(--tile); }
+  .tagCard h3 { display: flex; justify-content: space-between; margin: .25rem .5rem; font-size: 1.05rem; color: color-mix(in srgb, var(--c, var(--ink)) 60%, var(--ink)); }
+  .tagCard h3 span { font-weight: 400; color: var(--soft); }
+  .tagCard .todo:last-child { border: 0; }
+  .tagCard .todo > .slide { background: var(--tile); }
+  .tagCard .item { font-size: 1.1rem; }
+  /* iOS 的日期欄有自己的最小寬度，會超出表單 */
+  input:is([type=date], [type=time]) { display: block; min-width: 0; appearance: none; -webkit-appearance: none; }
+  /* 鍵盤打開時：表單整個留在鍵盤上方，間距收緊，按鈕一直看得到 */
+  .kb dialog { top: var(--vvt); bottom: var(--kb); max-height: calc(var(--vvh) - env(safe-area-inset-top) - .5rem); padding-top: .75rem; padding-bottom: .5rem; scroll-padding-bottom: 4.5rem; }
+  /* 待辦表單要一次看得完：拿掉大標題，欄位名稱和欄位排同一行 */
+  .kb dialog h2, .kb dialog .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .kb dialog :is(label, .field, .segments, .chips) { margin-block: 0 .45rem; }
+  .kb #todoFields > :is(label, .field) { display: flex; align-items: center; gap: .6rem; }
+  .kb #todoFields > :is(label, .field) > b { flex: none; }
+  .kb #todoFields > label > :is(input, textarea) { flex: 1; min-width: 0; margin: 0; }
+  .kb #todoFields > .field > .chips { flex: 1; margin: 0; }
+  .kb #todoFields textarea { height: 2.75rem; min-height: 2.75rem; }
+  .kb dialog .chip { min-height: 2.25rem; padding-block: .2rem; }
+  /* 沒聽出日期時那一行是空的，不佔位置；標籤多就左右滑，不換行 */
+  .kb #heard:has(> span:empty) { display: none; }
+  .kb #todoFields .chips { flex-wrap: nowrap; overflow-x: auto; }
+  .kb #todoFields .chips > * { flex: none; }
+  .kb .segments :is(label, span) { min-height: 2.25rem; }
+  .kb #eventFields :is(.pair > label, .field) { display: flex; align-items: center; gap: .4rem; }
+  .kb #eventFields :is(.pair > label > :is(input, select), .field > .chips) { flex: 1; min-width: 0; margin: 0; }
+  .kb #eventFields :is(.pair > label, .field > b) { white-space: nowrap; }
+  .kb #eventFields .field > .chips { flex-wrap: nowrap; overflow-x: auto; }
+  .kb #eventFields .field > .chips > * { flex: none; }
+  .kb .pair { gap: .5rem; }
+  .kb .buttons { bottom: -.5rem; margin: .25rem 0 -.5rem; padding: .5rem 0; }
+}
 @media (max-width: 23rem) { input[type=time]::-webkit-calendar-picker-indicator { display: none; } h1 { font-size: 1.55rem; } .pair input { padding-inline: .5rem; font-size: .95rem; } .bar button { padding-inline: .7rem; } }
 /* 窄手機（375 以下）：倒數放到標題下面，不然標題會被擠成一個字一行 */
 @media (max-width: 23.5rem) { .day .event { grid-template-columns: minmax(0, 1fr); } .day .event em { grid-area: auto; justify-self: start; } }

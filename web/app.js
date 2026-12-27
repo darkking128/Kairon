@@ -41,6 +41,20 @@ const root = document.documentElement;
 root.dataset.nav = localStorage.getItem('nav') || 'top';
 const setTheme = t => { root.style.colorScheme = t === 'auto' ? '' : t; };
 if (!win) setTheme(localStorage.getItem('theme') || 'auto');
+// iPhone 的鍵盤是蓋在網頁上面的，版面高度不會變。量出看得到的範圍，讓表單剛好放在鍵盤上方
+if (!win && window.visualViewport) {
+  const vv = window.visualViewport;
+  const fit = () => {
+    root.style.setProperty('--vvt', vv.offsetTop + 'px');
+    root.style.setProperty('--vvh', vv.height + 'px');
+    root.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+    const open = innerHeight - vv.height > 150; // 網址列收合只差幾十點，不算鍵盤
+    root.classList.toggle('kb', open);
+    if (open) document.activeElement?.closest('dialog') && document.activeElement.scrollIntoView({ block: 'nearest' });
+  };
+  vv.onresize = vv.onscroll = fit;
+  fit();
+}
 // 從哪個方向來就往哪個方向滑進去
 const slide = (el, way, axis) => { if (way && !calm.matches) el.animate([{ opacity: 0, translate: axis === 'y' ? `0 ${way * 28}px` : `${way * 28}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); };
 function route() {
@@ -91,6 +105,30 @@ function todoGroups(names, empty, list = data.todos) {
   ]);
 }
 const empty = (title, text) => h('div', { className: 'empty' }, h('b', {}, title), text);
+// 一張卡一個標籤（急件最前面）。有好幾個標籤的待辦只出現在第一張，才不會有兩個同樣的勾
+function tagCards(g) {
+  const open = Object.values(g).slice(0, 5).flat(), placed = new Set();
+  const card = (name, list, tag) => h('section', { className: 'tagCard' },
+    h('h3', { style: tag ? color(tagColor(tag)) : '' }, name, h('span', {}, String(list.length))),
+    h('ul', {}, ...list.map(t => {
+      const li = todoRow(t);
+      li.querySelectorAll('.tags i').forEach(i => { if (i.textContent === tag) i.remove(); });
+      return li;
+    })));
+  const cards = [];
+  for (const tag of tagNames()) {
+    const list = open.filter(t => !placed.has(t) && t.tags.includes(tag));
+    list.forEach(t => placed.add(t));
+    if (list.length) cards.push(card(tag, list, tag));
+  }
+  const rest = open.filter(t => !placed.has(t));
+  if (rest.length) cards.push(card('沒有標籤', rest));
+  return [
+    g.逾期.length && h('h3', { className: 'group late' }, `逾期 ${g.逾期.length} 件`, h('button', { className: 'link', onclick: e => moveLate(g.逾期, e.target) }, '全部改到今天')),
+    ...(cards.length ? cards : [empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。')]),
+    ...(g.今天完成.length ? todoGroups(['今天完成']) : []),
+  ].filter(Boolean);
+}
 
 function eventCard(e, day, past, note) {
   const s = startOf(e), t = endOf(e);
@@ -125,14 +163,26 @@ function render() {
     h('span', {}, `辦完 ${done} / ${total} 件`)] : []));
   const open = Object.values(g).slice(0, 5).flat(), dueOn = day => open.filter(t => t.due === day); // 用分好組的順序，急件在前
   const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
+  // 手機是清單版：標題簡短，一行一件
+  const phone = !wide.matches;
+  if (phone) {
+    $('date').textContent = `今天 ${eventsOn(data.events, today).length} 個行程・${g.今天.length + g.逾期.length} 件待辦`;
+    $('hello').textContent = '這一週';
+  }
+  const dayName = day => `${day === today ? '今天 ' : day === addDays(today, 1) ? '明天 ' : ''}${+day.slice(5, 7)}/${+day.slice(8)}（${'日一二三四五六'[midnight(day).getDay()]}）`;
+  const weekCard = (e, day) => {
+    const card = eventCard(e, day, day === today && endOf(e) <= now,
+      e === next ? `${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && '進行中');
+    if (phone) card.prepend(h('time', {}, e.allDay ? '整天' : ymd(startOf(e)) < day ? '00:00' : hm(startOf(e))));
+    return card;
+  };
   $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
     const [day] = days, events = eventsOn(data.events, day), todos = dueOn(day), names = days.map(d => relDay(d, today));
     if (day !== today && !events.length && !todos.length) return h('p', { className: 'quiet' }, (days.length > 2 ? `${names[0]}到${names.at(-1)}` : names.join('、')) + '，沒有行程');
     return h('section', { className: 'day' },
-      h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
+      phone ? h('h2', {}, dayName(day)) : h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
       h('div', {},
-        ...events.map(e => eventCard(e, day, day === today && endOf(e) <= now,
-          e === next ? `${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && '進行中')),
+        ...events.map(e => weekCard(e, day)),
         !events.length && !todos.length && h('p', { className: 'quiet' }, '沒有行程'),
         ...(day === today && g.逾期.length ? todoGroups(['逾期']) : []),
         todos.length && h('ul', {}, ...todos.map(t => todoRow(t, day)))));
@@ -158,7 +208,8 @@ function render() {
   const pick = t => () => { tagFilter = t; render(); [...$('tagBar').children].find(b => b.ariaPressed === 'true').focus(); };
   $('tagBar').replaceChildren(chip('全部', '', !tagFilter, pick('')), ...names.map(t => chip(`${t} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
     h('button', { className: 'link', onclick: openTags }, '管理標籤'));
-  $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(`沒有「${tagFilter}」的待辦`, '') : empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。'),
+  if (phone) { tagFilter = ''; $('todos').replaceChildren(...tagCards(g)); }
+  else $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(`沒有「${tagFilter}」的待辦`, '') : empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。'),
     tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos));
 
   // 行事曆
@@ -711,7 +762,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.11i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.12i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
