@@ -72,7 +72,7 @@ public sealed class Mailbox(Account account) : IDisposable
         ("archive", SpecialFolder.Archive, FolderAttributes.Archive, ["Archive", "Archives", "封存"]),
         ("all", SpecialFolder.All, FolderAttributes.All, []),
         ("starred", SpecialFolder.Flagged, FolderAttributes.Flagged, []),
-        ("important", SpecialFolder.Important, FolderAttributes.Important, []),
+        ("important", SpecialFolder.Important, FolderAttributes.Important, ["[Gmail]/重要郵件", "[Gmail]/Important", "[Google Mail]/Important"]), // Gmail 有時不標 \Important，用完整路徑認
         ("junk", SpecialFolder.Junk, FolderAttributes.Junk, ["Junk", "Spam", "Junk E-mail", "垃圾郵件"]),
         ("trash", SpecialFolder.Trash, FolderAttributes.Trash, ["Trash", "Deleted Items", "Deleted Messages", "垃圾桶"]),
     ];
@@ -86,7 +86,7 @@ public sealed class Mailbox(Account account) : IDisposable
         foreach (var r in Roles)
         {
             var i = result.FindIndex(x => x.Role == "" && x.F.Attributes.HasFlag(r.Attr));
-            if (i < 0) i = result.FindIndex(x => x.Role == "" && r.Names.Contains(x.F.Name, StringComparer.OrdinalIgnoreCase));
+            if (i < 0) i = result.FindIndex(x => x.Role == "" && r.Names.Contains(x.F.Name, StringComparer.OrdinalIgnoreCase) || r.Names.Contains(x.F.FullName, StringComparer.OrdinalIgnoreCase));
             if (i >= 0) result[i] = (result[i].F, r.Role);
         }
         return result;
