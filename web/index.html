@@ -68,13 +68,16 @@
       <header>
         <div class="bar"><p id="date"></p><button type="button" class="gear icon" aria-label="設定"><svg><use href="#i-gear"/></svg></button></div>
         <h1 id="hello"></h1>
-        <p id="next"></p>
         <p id="progress"></p>
       </header>
       <div class="columns">
-        <div><h2>今天</h2><div id="agenda"></div></div>
-        <div id="due"><h2>要辦的事</h2><div id="todayTodos"></div></div>
-        <div id="later"></div>
+        <div id="agenda"></div>
+        <div>
+          <div id="mini"></div>
+          <h2>要辦的事</h2>
+          <form id="quick"><svg><use href="#i-plus"/></svg><input name="text" aria-label="寫一件要辦的事" placeholder="寫一件要辦的事" autocomplete="off" enterkeyhint="done"></form>
+          <div id="otherTodos"></div>
+        </div>
       </div>
     </section>
 
@@ -146,7 +149,7 @@
     <div class="row" id="installRow" hidden><div><b>安裝到這台裝置</b><p class="hint">像一般 App 一樣從桌面打開。</p></div><button type="button" id="install">安裝</button></div>
     <div id="aiKeyRow"><label>Claude API 金鑰<input name="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
     <p class="hint">用來跟 Kairon 對話。金鑰只存在這台裝置；對話時，相關的待辦和行程會傳給 Claude，費用算在你的 Claude Console 帳戶。</p></div>
-    <div class="buttons"><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
+    <div class="buttons"><small id="version"></small><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
   </form>
 </dialog>
 </body>

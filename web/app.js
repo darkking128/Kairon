@@ -1,7 +1,7 @@
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
-import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, parseQuick } from './logic.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick } from './logic.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -46,14 +46,14 @@ function route() {
   scroller.scrollTo(0, view === 'butler' ? scroller.scrollHeight : 0);
 }
 
-function todoRow(t) {
+function todoRow(t, shown) { // shown：這一列已經寫明的日期
   const today = ymd(new Date());
   const li = h('li', { className: 'todo' });
   li.append(h('div', { className: 'slide' },
     h('button', { className: 'done', role: 'checkbox', ariaChecked: String(t.done), ariaLabel: `完成「${t.title}」`, onclick: () => finish(t, li) }),
     h('button', { className: 'item', onclick: () => openSheet({ kind: 'todo', item: t }) },
       h('span', {}, t.title, t.notes && h('small', {}, t.notes)),
-      t.due && t.due !== today && !t.done && h('time', { dateTime: t.due, className: t.due < today ? 'late' : '' }, relDay(t.due, today)))));
+      t.due && t.due !== today && t.due !== shown && !t.done && h('time', { dateTime: t.due, className: t.due < today ? 'late' : '' }, relDay(t.due, today)))));
   if (!t.done) swipe(li, li.firstChild, () => finish(t, li), () => postpone(t));
   return li;
 }
@@ -63,19 +63,19 @@ function todoGroups(names, empty) {
   if (!groups.length) return [empty];
   return groups.flatMap(name => [
     h('h3', { className: 'group' + (name === '逾期' ? ' late' : '') }, name, name === '逾期' && h('button', { className: 'link', onclick: e => moveLate(all.逾期, e.target) }, '全部改到今天')),
-    h('ul', {}, ...all[name].map(todoRow)),
+    h('ul', {}, ...all[name].map(t => todoRow(t))),
   ]);
 }
 const empty = (title, text) => h('div', { className: 'empty' }, h('b', {}, title), text);
 
-function eventCard(e, day, past) {
+function eventCard(e, day, past, note) {
   const s = startOf(e), t = endOf(e);
   const when = e.allDay ? '整天' : `${ymd(s) < day ? '前一天' : hm(s)}–${ymd(t) > day ? '隔天' : hm(t)}`;
   return h('button', {
     className: 'event' + (past ? ' past' : ''),
     style: `${color(e.color)};--h:${e.allDay ? 0 : Math.min(140, (t - s) / 60000 * .75)}px`,
     onclick: () => (e.editable ? openSheet({ kind: 'event', item: e }) : window.open(e.link, '_blank', 'noopener')),
-  }, h('b', {}, e.title), h('small', {}, [when, e.location, e.repeats && '重複', !e.editable && '在 Google 日曆開啟'].filter(Boolean).join('，')));
+  }, h('b', {}, e.title), h('small', {}, [when, e.location, e.repeats && '重複', !e.editable && '在 Google 日曆開啟'].filter(Boolean).join('，')), note && h('em', {}, note));
 }
 function agendaNodes(day, now) {
   const slot = (label, e, past) => h('div', { className: 'slot' }, h('time', {}, label), eventCard(e, day, past));
@@ -94,20 +94,39 @@ function render() {
   // 一週
   const hi = greeting(now, data.events, data.todos), g = groupTodos(data.todos, today);
   $('date').textContent = fullDate(today);
-  $('hello').replaceChildren(...hi.text.match(/[^，。]+[，。]?/g).map(s => h('span', {}, s))); // 只在標點後換行
-  $('next').textContent = hi.next;
+  $('hello').replaceChildren(...hi.match(/[^，。]+[，。]?/g).map(s => h('span', {}, s))); // 只在標點後換行
   const done = g.今天完成.length, total = done + g.今天.length + g.逾期.length;
   $('progress').replaceChildren(...(total ? [
     ...(total <= 10 ? Array.from({ length: total }, (_, i) => h('i', { className: i < done ? 'on' : '' })) : []),
     h('span', {}, `辦完 ${done} / ${total} 件`)] : []));
-  $('agenda').replaceChildren(...(eventsOn(data.events, today).length ? agendaNodes(today, now) : [empty('今天沒有行程', '時間都是您的。')]));
-  $('later').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => {
-    const day = addDays(today, n), free = !eventsOn(data.events, day).length;
-    return h('section', { className: free ? 'free' : '' },
-      h('h2', {}, relDay(day, today), h('small', {}, `${+day.slice(5, 7)}/${+day.slice(8)}`)),
-      ...(free ? [h('p', {}, '沒有行程')] : agendaNodes(day, now).filter(x => x.className !== 'gap')));
+  const open = data.todos.filter(t => !t.done), dueOn = day => open.filter(t => t.due === day);
+  const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
+  $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
+    const [day] = days, events = eventsOn(data.events, day), todos = dueOn(day), names = days.map(d => relDay(d, today));
+    if (day !== today && !events.length && !todos.length) return h('p', { className: 'quiet' }, (days.length > 2 ? `${names[0]}到${names.at(-1)}` : names.join('、')) + '，沒有行程');
+    return h('section', { className: 'day' },
+      h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
+      h('div', {},
+        ...events.map(e => eventCard(e, day, day === today && endOf(e) <= now,
+          e === next ? `${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && '進行中')),
+        !events.length && !todos.length && h('p', { className: 'quiet' }, '沒有行程'),
+        ...(day === today && g.逾期.length ? todoGroups(['逾期']) : []),
+        todos.length && h('ul', {}, ...todos.map(t => todoRow(t, day)))));
   }));
-  $('todayTodos').replaceChildren(...todoGroups(['逾期', '今天', '一週內', '今天完成'], empty('這一週沒有要辦的事', '想到什麼，按「新增」用一句話告訴我。')));
+  const week = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(today, n)), cells = monthGrid(today);
+  while (!cells.slice(-7).some(d => d.slice(0, 7) === today.slice(0, 7) || week.includes(d))) cells.length -= 7;
+  $('mini').replaceChildren(h('h2', {}, midnight(today).toLocaleDateString('zh-TW', { month: 'long' })), h('div', {},
+    ...[...'日一二三四五六'].map(d => h('span', {}, d)),
+    ...cells.map(day => {
+      const n = eventsOn(data.events, day).length;
+      const b = h('button', {
+        className: [day.slice(0, 7) !== today.slice(0, 7) && !week.includes(day) && 'other', week.includes(day) && 'week', n && 'has'].filter(Boolean).join(' '),
+        ariaLabel: `${fullDate(day)}，${n} 個行程`, onclick: () => { go(day); location.hash = '#calendar'; },
+      }, h('b', {}, String(+day.slice(8))));
+      if (day === today) b.ariaCurrent = 'date';
+      return b;
+    })));
+  $('otherTodos').replaceChildren(...todoGroups(['沒有日期', '之後', '今天完成'], h('p', { className: 'hint' }, open.length ? '有日期的待辦列在那一天。' : '沒有要辦的事。')));
 
   // 待辦
   $('todos').replaceChildren(...todoGroups(Object.keys(g), empty('沒有待辦', '按「新增」，輸入「週五交作業」試試看。')));
@@ -209,10 +228,10 @@ function fail(err) {
 async function refresh() {
   const mine = ++latest;
   try {
-    const grid = monthGrid(selected), today = ymd(new Date());
-    const ranges = [[grid[0], addDays(grid[41], 1)]];
-    // 看別的月份時，一週的畫面和提醒仍需要今天起七天的行程
-    if (today < grid[0] || addDays(today, 7) > ranges[0][1]) ranges.push([today, addDays(today, 7)]);
+    const today = ymd(new Date());
+    // 看別的月份時，一週的畫面、小月曆和提醒仍需要這個月和今天起七天的行程
+    const ranges = [...new Set([selected, today].map(d => monthGrid(d)[0]))].map(d => [d, addDays(d, 42)]);
+    if (addDays(today, 7) > addDays(monthGrid(today)[0], 42)) ranges.push([today, addDays(today, 7)]);
     const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
       [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
     if (mine !== latest) return;
@@ -461,7 +480,7 @@ $('ask').onsubmit = async e => {
 // ---- 定時：提醒、換日、同步、換新登入 ----
 let lastCheck = Date.now(), lastSync = Date.now();
 const desktop = matchMedia('(pointer: fine)').matches; // 手機由 Google 日曆 App 提醒，避免重複
-const idle = () => !busy && !$('askText').value && !document.querySelector('dialog[open]');
+const idle = () => !busy && !$('askText').value && !$('quick').elements.text.value && !document.querySelector('dialog[open]');
 function tick() {
   const now = Date.now(), today = ymd(new Date());
   const text = e => (e.allDay ? fullDate(e.start) : `${relDay(ymd(startOf(e)), today)} ${hm(startOf(e))}`);
@@ -485,6 +504,20 @@ function tick() {
 }
 
 $('add').onclick = () => openSheet(document.body.dataset.view === 'calendar' ? { kind: 'event', day: selected } : document.body.dataset.view === 'today' ? { day: ymd(new Date()) } : {});
+$('quick').onsubmit = async e => {
+  e.preventDefault();
+  const box = e.target.elements.text, text = box.value.trim(), p = parseQuick(text, new Date());
+  if (!text || box.readOnly) return;
+  if (p.time || p.repeat) { box.value = ''; openSheet({ title: text }); return; } // 有時間的是行程，讓使用者先確認
+  const title = p.title && p.date ? p.title : text;
+  box.readOnly = true;
+  try {
+    await save(() => G.addTodo({ title, due: p.date, notes: '' }));
+    box.value = '';
+    toast(`已記下「${title}」` + (p.date ? `，${relDay(p.date, ymd(new Date()))}` : ''));
+  } catch (err) { fail(err); }
+  box.readOnly = false;
+};
 document.querySelectorAll('.gear').forEach(b => { b.onclick = openSettings; });
 $('addOnDay').onclick = () => openSheet({ kind: 'event', day: selected });
 $('prev').onclick = () => month(-1);
@@ -513,7 +546,7 @@ function start() {
   render();
   renderChat();
   route();
-  if (win) $('mail').src = 'mail/index.html';
+  if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');

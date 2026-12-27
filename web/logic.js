@@ -51,14 +51,27 @@ export function greeting(now, events, todos) {
   const day = eventsOn(events, today);
   const g = groupTodos(todos, today);
   const due = g.今天.length + g.逾期.length;
-  const next = day.find(e => !e.allDay && startOf(e) > now);
   const done = g.今天完成.length;
+  const only = day.length === 1 && !day[0].allDay && ymd(startOf(day[0])) === today && endOf(day[0]) > now && startOf(day[0]).getHours();
+  if (typeof only === 'number') {
+    const part = only < 5 ? '凌晨' : only < 11 ? '早上' : only < 14 ? '中午' : only < 17 ? '下午' : only < 19 ? '傍晚' : '晚上';
+    return `${hello}。今天${part}有 1 個行程，${due ? `還有 ${due} 件待辦要處理` : '其他時間都空著'}。`;
+  }
   const parts = [day.length && `今天有 ${day.length} 個行程`,
     due && `${day.length ? '' : '今天有 '}${due} 件待辦要處理${g.逾期.length ? `，其中 ${g.逾期.length} 件已逾期` : ''}`].filter(Boolean);
-  return {
-    text: `${hello}。${parts.length ? parts.join('，') : done ? '今天的事都辦完了' : '今天沒有安排'}。`,
-    next: next ? `下一個行程是 ${hm(startOf(next))} 的「${next.title}」` : '',
-  };
+  return `${hello}。${parts.length ? parts.join('，') : done ? '今天的事都辦完了' : '今天沒有安排'}。`;
+}
+
+// 今天起七天。今天一定自成一列，其他空的日子把連著的併成一組。
+export function weekRows(today, busy) {
+  const rows = [[today]];
+  let open = false;
+  for (let n = 1; n < 7; n++) {
+    const day = addDays(today, n), free = !busy(day);
+    if (free && open) rows.at(-1).push(day); else rows.push([day]);
+    open = free;
+  }
+  return rows;
 }
 
 // 表單的四個欄位轉成 Google 日曆格式。兩個時間都空白就是整天。

@@ -264,6 +264,7 @@ sealed class MainForm : Form
                 }
                 return true;
             case "ask": return await Claude.Ask(S("prompt"));
+            case "version": return $"v{typeof(Program).Assembly.GetName().Version!.ToString(3)}w"; // w 是 Windows 版
             case "googleRenew": return await GoogleLogin.Renew(settings);
             case "googleLogout": settings.GoogleRefresh = ""; Store.Save(settings); return true;
             default: throw new InvalidOperationException("未知指令 " + cmd);
