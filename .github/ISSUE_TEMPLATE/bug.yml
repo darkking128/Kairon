@@ -1,0 +1,27 @@
+name: 回報問題 / Bug report
+description: 有東西壞了或和預期不同 / Something is broken or not as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這裡是公開的，請不要貼密碼、金鑰、信件內容或個人行程。
+        This page is public. Do not post passwords, keys, mail content or private events.
+  - type: dropdown
+    attributes:
+      label: 使用的版本 / Platform
+      options: [Windows, iPhone / iPad App, 網頁版 / Web]
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: 版號 / Version
+      placeholder: v0.3.7w
+  - type: textarea
+    attributes:
+      label: 怎麼發生的 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 原本預期的結果 / What you expected
