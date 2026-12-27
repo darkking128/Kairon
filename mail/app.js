@@ -550,8 +550,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => docu
 function mailDocument(b, images) {
   const body = b.html || `<pre style="white-space:pre-wrap;font:inherit">${esc(b.text)}</pre>`;
   // 預設擋遠端圖片（追蹤像素）；腳本因 sandbox 一律不執行
+  // 被擋的遠端圖片換成淡灰色空框，不要看起來像壞掉
+  const blank = images ? '' : `img[src^="http" i],img[src^="//"]{content:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><rect width='100%' height='100%' fill='%23eeeeee'/></svg>")}`;
+  // break-word 和固定的圖片上限：不讓表格欄位被壓到一個字母寬。最後一條讓設了 height:100% 的信也量得到高度
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${images ? ' https: http:' : ''}">
-<style>body{margin:12px;font:14px/1.5 "Segoe UI","Microsoft JhengHei",sans-serif;color:#111;overflow-wrap:anywhere}img{max-width:100%;height:auto}.butler-dark :is(img,video){filter:invert(1) hue-rotate(180deg)}</style>${body}`;
+<style>body{margin:12px;font:14px/1.5 "Segoe UI","Microsoft JhengHei",sans-serif;color:#111;overflow-wrap:break-word}img{max-width:calc(100vw - 24px);height:auto}html,body{height:auto!important;min-height:0!important;overflow-y:visible!important}${blank}.butler-dark :is(img,video){filter:invert(1) hue-rotate(180deg)}</style>${body}`;
 }
 
 function renderBody(b, ref) {
@@ -561,19 +564,22 @@ function renderBody(b, ref) {
   const frame = el('iframe', { title: L('信件內容'), sandbox: 'allow-same-origin' });
   frame.style.height = '40px';
   paint(frame);
-  frame.onload = () => {
-    const d = frame.contentDocument;
+  let fit = () => {};
+  const setup = d => {
+    if (d.ready) return;
+    d.ready = true;
     paint(frame);
     // 信件自己的深色樣式會跟反相打架，一律用淺色版
     for (const sheet of d.styleSheets) for (let i = sheet.cssRules.length; i--;)
       if (/prefers-color-scheme:\s*dark/.test(sheet.cssRules[i].media?.mediaText)) sheet.deleteRule(i);
-    const fit = () => {
+    fit = () => {
       const page = d.documentElement;
       frame.style.height = '0';
       frame.style.height = page.scrollHeight + 1 + (page.scrollWidth > page.clientWidth ? 17 : 0) + 'px'; // 1 是小數進位，17 是橫向捲軸
     };
     fit();
-    d.querySelectorAll('img').forEach(i => i.addEventListener('load', fit));
+    d.addEventListener('load', fit, true); // 圖片一張張到了就再量
+    d.addEventListener('error', fit, true);
     d.addEventListener('keydown', onKey);
     d.addEventListener('click', e => {
       const a = e.target.closest?.('a[href]');
@@ -584,11 +590,24 @@ function renderBody(b, ref) {
         toast(L('開啟 ') + a.hostname + L(' ？'), L('開啟'), () => window.open(a.href), 10000);
     }, true);
   };
-  frame.srcdoc = mailDocument(b, images);
+  // onload 要等所有圖片（有的永遠不回應），所以內容一解析好就先接手
+  const show = withImages => {
+    const before = frame.contentDocument;
+    frame.srcdoc = mailDocument(b, withImages);
+    let tries = 0;
+    const wait = () => {
+      const d = frame.contentDocument;
+      if (d && d !== before && d.URL === 'about:srcdoc' && d.body && d.readyState !== 'loading') setup(d);
+      else if (++tries < 100) setTimeout(wait, 50);
+    };
+    wait();
+  };
+  frame.onload = () => { setup(frame.contentDocument); paint(frame); fit(); };
+  show(images);
   const bar = !images && /<img[^>]+src\s*=\s*["']?https?:|url\(\s*["']?https?:/i.test(b.html)
     ? el('div', { className: 'bar' }, el('span', { textContent: L('已擋下遠端圖片') }),
-        el('button', { textContent: L('這次顯示'), onclick: () => { frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }),
-        el('button', { textContent: L('一律顯示這位寄件者'), onclick: async () => { applyState(await call('allowImages', { sender })); frame.srcdoc = mailDocument(b, true); bar.hidden = true; } }))
+        el('button', { textContent: L('這次顯示'), onclick: () => { show(true); bar.hidden = true; } }),
+        el('button', { textContent: L('一律顯示這位寄件者'), onclick: async () => { applyState(await call('allowImages', { sender })); show(true); bar.hidden = true; } }))
     : null;
   const atts = b.attachments.length ? el('div', { className: 'atts' }, ...b.attachments.map(a =>
     el('button', { title: L('另存新檔'), onclick: () => call('saveAttachment', { ...ref, index: a.index }).then(ok => ok && toast(L('已儲存'))).catch(fail) },
