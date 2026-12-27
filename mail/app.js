@@ -153,6 +153,7 @@ async function refresh() {
     $('#status').textContent = q ? `找到 ${list.rows.length} 封` : `共 ${list.total} 封`;
   } catch (e) {
     if (seq === loadSeq) $('#status').textContent = '連線失敗（顯示的是上次的內容）：' + e.message;
+    return false;
   }
 }
 
@@ -795,7 +796,7 @@ $('#search').onkeydown = e => {
 };
 
 function onKey(e) {
-  if (e.key === 'F5') { e.preventDefault(); refresh(); return; }
+  if (e.key === 'F5' || e.ctrlKey && e.key === 'r') { e.preventDefault(); parent.document.getElementById('sync').click(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')
     || e.key === 'Enter' && e.target.closest?.('button')) return; // Enter 要能按按鈕
   const order = visibleThreads().map(t => t.key), i = order.indexOf(current);

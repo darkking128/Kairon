@@ -80,7 +80,7 @@ nav { position: fixed; inset: auto 0 0; z-index: 2; display: flex; justify-conte
 nav a { flex: 1; display: grid; justify-items: center; gap: .1rem; font-size: .8rem; color: var(--soft); text-decoration: none; padding: .45rem 0; border-radius: 12px; touch-action: manipulation; }
 nav a[aria-current] { color: var(--accent); font-weight: 600; }
 nav a[aria-current] svg { stroke-width: 2.3; }
-.brand, nav .gear, #add .t { display: none; }
+.brand, nav .gear, #sync, #add .t { display: none; }
 #add { width: 3.4rem; height: 3.4rem; margin: 0 .35rem; padding: 0; display: grid; place-items: center; border: 0; color: var(--on-primary); background: var(--primary); }
 #add svg { stroke-width: 2.4; }
 
@@ -273,6 +273,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 .gear svg, #add svg { transition: rotate .5s ease-in-out; }
 #add { position: relative; overflow: hidden; }
 #add::after { content: ""; position: absolute; inset: -10px auto -10px -4rem; width: 2rem; background: #fff6; transform: rotate(18deg); }
+/* 不要轉圈：在可拖動的視窗列裡一直動，瀏覽器會不停重算拖動範圍，整個程式會卡住好幾秒 */
+#sync[aria-busy=true] svg { opacity: .35; }
 @media (hover: hover) {
   .event:hover { translate: 4px 0; }
   .gear:hover svg, #add:hover svg { rotate: 90deg; }
@@ -285,10 +287,11 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   nav { z-index: 5; border: 0; color: var(--ink); background: var(--side); }
   .brand { display: flex; align-items: center; gap: .7rem; font: 400 1.6rem Kai, serif; }
   .brand img { border-radius: 9px; }
-  nav a, nav .gear { flex: none; display: flex; align-items: center; font-size: 1rem; border-radius: 12px; }
-  nav a:hover { background: var(--hover); }
+  nav a, nav .gear, #sync { flex: none; display: flex; align-items: center; font-size: 1rem; border-radius: 12px; }
+  #sync { justify-content: center; border: 0; color: var(--soft); background: none; }
+  :is(nav a, #sync):hover { background: var(--hover); }
   nav a[aria-current] { color: var(--ink); }
-  nav a, #add { app-region: no-drag; }
+  nav a, #sync, #add { app-region: no-drag; }
   .win header { padding-top: 1.25rem; }
   .win #v-calendar header { padding-top: .75rem; }
   #navRow { display: flex; }
@@ -305,8 +308,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
     #unread { margin-left: -.1rem; }
     #add { order: 1; display: flex; gap: .4rem; width: auto; height: 2.75rem; margin: 0 .25rem 0 auto; padding: 0 1.2rem; font-weight: 600; }
     #add .t { display: inline; }
-    nav .gear { order: 2; padding: .6rem; }
-    nav .gear .t { position: absolute; opacity: 0; pointer-events: none; }
+    nav .gear, #sync { order: 2; position: relative; padding: .6rem; }
+    :is(.gear, #sync) .t { top: calc(100% + .7rem); left: 50%; translate: -50%; }
     main { margin-inline: auto; }
   }
   /* 選單在左側，只有圖示；滑過去或用鍵盤移到時才出現名稱 */
@@ -318,13 +321,15 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
     #add { order: -1; overflow: visible; width: 3.25rem; height: 3.25rem; margin: 0 0 .75rem; border-radius: 16px; }
     #add::after { display: none; }
     .brand { order: -2; }
-    nav a { position: relative; width: 3.25rem; height: 3.25rem; padding: 0; justify-content: center; border-radius: 16px; }
+    nav a, #sync { position: relative; width: 3.25rem; height: 3.25rem; padding: 0; justify-content: center; border-radius: 16px; }
     nav a[aria-current] { background: var(--sel); }
-    nav .gear { margin-top: auto; }
-    nav .t { display: block; position: absolute; left: calc(100% + .6rem); padding: .3rem .7rem; border-radius: 8px; font-size: .92rem; font-weight: 400; white-space: nowrap; color: var(--ink); background: var(--card); box-shadow: 0 4px 16px #0005; opacity: 0; pointer-events: none; }
-    :is(nav a, #add):is(:hover, :focus-visible) .t { opacity: 1; }
+    #sync { margin-top: auto; }
+    nav .t { left: calc(100% + .6rem); }
     #unread { position: absolute; top: .3rem; right: .2rem; min-width: 1.15rem; padding: 0 .25rem; border-radius: 99px; font-size: .7rem; line-height: 1.15rem; text-align: center; color: var(--on-primary); background: var(--primary); }
   }
+  /* 只有圖示的按鈕，滑過去才出現名稱 */
+  [data-nav=side] nav .t, [data-nav=top] :is(.gear, #sync) .t { display: block; position: absolute; padding: .3rem .7rem; border-radius: 8px; font-size: .92rem; font-weight: 400; white-space: nowrap; color: var(--ink); background: var(--card); box-shadow: 0 4px 16px #0005; opacity: 0; pointer-events: none; }
+  [data-nav] :is(nav a, #sync, #add):is(:hover, :focus-visible) .t { opacity: 1; }
   /* 標示跟著滑到現在這一頁 */
   @supports (anchor-name: --a) {
     [data-nav] nav a[aria-current] { background: none; box-shadow: none; anchor-name: --page; }

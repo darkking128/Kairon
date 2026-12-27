@@ -228,11 +228,11 @@ async function signIn(silent) {
     const ok = await G.login(silent);
     if (ok === undefined) return; // 網頁版正在跳轉
     signedOut = !ok;
-    if (!ok) { askLogin('請重新登入 Google。'); return; }
+    if (!ok) { askLogin('請重新登入 Google。'); return false; }
     if (G.isDemo()) { clearDemo(); location.reload(); return; }
     if ($('app').hidden) { start(); return; }
     notice('');
-    refresh();
+    return refresh();
   } catch (err) {
     $('welcomeNote').textContent = err.message;
     askLogin(err.message);
@@ -266,7 +266,23 @@ async function refresh() {
     render();
   } catch (err) {
     if (mine === latest) fail(err);
+    return false;
   }
+}
+
+// 手動重新整理：待辦、行程和信件一起。失敗的說明由各自的同步顯示，這裡只在全部成功時報好
+async function syncAll() {
+  const b = $('sync');
+  if (b.ariaBusy === 'true') return;
+  b.ariaBusy = 'true';
+  lastSync = Date.now();
+  const google = G.minutesLeft() > 0 ? refresh() : !localStorage.getItem('account') ? null // 只用信件
+    : G.canRenew() && (win || idle()) ? signIn(true) : refresh();
+  try {
+    const [g, m] = await Promise.all([google, win ? $('mail').contentWindow.refresh?.() : null]);
+    if (g !== false && m !== false) toast('已更新');
+    else if (g !== false) toast('信件連線失敗，請檢查網路後再試。');
+  } finally { b.ariaBusy = 'false'; }
 }
 
 // 寫入後重新同步；失敗時丟出錯誤，讓呼叫的人決定怎麼顯示
@@ -624,6 +640,7 @@ function tick() {
   if (idle() && !document.querySelector('main :focus, [data-swipe], .leaving')) render();
 }
 
+$('sync').onclick = syncAll;
 $('add').onclick = () => openSheet(document.body.dataset.view === 'calendar' ? { kind: 'event', day: selected } : document.body.dataset.view === 'today' ? { day: ymd(new Date()) } : {});
 $('quick').onsubmit = async e => {
   e.preventDefault();
@@ -656,6 +673,7 @@ $('grid').addEventListener('wheel', e => {
   month(down ? 1 : -1);
 }, { passive: false });
 document.addEventListener('keydown', e => {
+  if (win && (e.key === 'F5' || e.ctrlKey && e.key === 'r')) { e.preventDefault(); if (!$('app').hidden) syncAll(); return; } // 電腦版不要整頁重載
   if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !$('app').hidden && !e.target.closest('input, textarea, select, dialog')) { e.preventDefault(); $('add').click(); }
 });
 

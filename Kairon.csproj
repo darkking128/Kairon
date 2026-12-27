@@ -10,7 +10,7 @@
     <AssemblyTitle>Kairon</AssemblyTitle>
     <Product>Kairon</Product>
     <ApplicationIcon>butler.ico</ApplicationIcon>
-    <Version>0.3.3</Version>
+    <Version>0.3.4</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
