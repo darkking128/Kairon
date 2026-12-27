@@ -156,18 +156,26 @@ function render() {
 
   // 行事曆
   $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
+  const due = day => data.todos.filter(t => !t.done && t.due === day);
   $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...monthGrid(selected).map(day => {
-    const list = eventsOn(data.events, day);
+    const list = eventsOn(data.events, day), tasks = due(day);
+    // 格子放得下三件，其餘寫「+N」
+    const marks = [
+      ...list.map(e => h('i', { style: color(e.color) }, h('span', {}, e.title), !e.allDay && ymd(startOf(e)) === day && h('small', {}, hm(startOf(e))))),
+      ...tasks.map(t => h('i', { className: 'task', style: color(t.tags.length ? tagColor(t.tags[0]) : '#8a8a8a') }, h('span', {}, '○ ' + t.title))),
+    ];
     const b = h('button', {
       className: day.slice(0, 7) === selected.slice(0, 7) ? '' : 'other',
-      ariaLabel: `${fullDate(day)}，${list.length} 個行程`, ariaPressed: String(day === selected),
-      onclick: () => go(day), data: { day },
-    }, h('b', {}, String(+day.slice(8))), h('span', { className: 'marks' }, ...list.map(e => h('i', { style: color(e.color) }, e.title))));
+      ariaLabel: `${fullDate(day)}，${list.length} 個行程，${tasks.length} 件待辦`, ariaPressed: String(day === selected),
+      onclick: () => { go(day); if (matchMedia('(max-width: 59.99rem)').matches) $('dayHead').scrollIntoView({ behavior: 'smooth' }); }, data: { day },
+    }, h('b', {}, String(+day.slice(8))), h('span', { className: 'marks' }, ...marks.slice(0, 3), marks.length > 3 && h('em', {}, `+${marks.length - 3}`)));
     if (day === today) b.ariaCurrent = 'date';
     return b;
   }));
   $('dayHead').textContent = (selected === today ? '今天，' : '') + fullDate(selected);
-  $('day').replaceChildren(...(eventsOn(data.events, selected).length ? agendaNodes(selected, now) : [empty('這天沒有行程', '')]));
+  const tasks = due(selected);
+  $('day').replaceChildren(...(eventsOn(data.events, selected).length ? agendaNodes(selected, now) : tasks.length ? [] : [empty('這天沒有行程', '')]),
+    ...(tasks.length ? [h('h3', { className: 'group' }, '待辦'), h('ul', {}, ...tasks.map(t => todoRow(t, selected)))] : []));
 }
 
 function go(day) {
@@ -686,7 +694,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.7i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.8i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
