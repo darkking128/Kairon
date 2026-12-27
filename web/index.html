@@ -83,6 +83,7 @@
 
     <section id="v-todos">
       <header><h1>待辦</h1></header>
+      <form id="quickTodo"><svg><use href="#i-plus"/></svg><input name="text" aria-label="寫一件要辦的事" placeholder="寫一件要辦的事" autocomplete="off" enterkeyhint="done"></form>
       <div id="tagBar" class="chips narrow" role="group" aria-label="只看這個標籤"></div>
       <div id="todos" class="narrow"></div>
     </section>
@@ -101,6 +102,7 @@
     <section id="v-butler">
       <header><div class="bar"><h1>交代 Kairon</h1><button type="button" id="clearChat" hidden>結束對話</button></div></header>
       <div id="log" role="log" class="narrow"></div>
+      <aside id="butlerToday" aria-label="今天"></aside>
       <form id="ask" class="narrow">
         <input id="askText" aria-label="交代 Kairon" placeholder="想安排什麼？" autocomplete="off" enterkeyhint="send">
         <button class="primary icon" aria-label="送出"><svg><use href="#i-send"/></svg></button>

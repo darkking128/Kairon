@@ -223,8 +223,16 @@ function render() {
   $('tagBar').replaceChildren(chip(L('全部'), '', !tagFilter, pick('')), ...names.map(t => chip(`${tagLabel(t)} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
     h('button', { className: 'link', onclick: openTags }, L('管理標籤')));
   if (phone) { tagFilter = ''; $('todos').replaceChildren(...tagCards(g)); }
-  else $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(L`沒有「${tagFilter}」的待辦`, '') : empty(L('沒有待辦'), L('按「新增」，輸入「週五交作業 #作業」試試看。')),
-    tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos));
+  else { // 電腦分三欄：逾期和今天、接下來、沒有日期
+    const list = tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos;
+    const column = (names, title) => h('div', { className: 'col' }, ...todoGroups(names, h('div', {}, h('h3', { className: 'group' }, title), h('p', { className: 'hint' }, L('沒有待辦'))), list));
+    $('todos').replaceChildren(column(['逾期', '今天', '今天完成'], L('今天')), column(['一週內', '之後'], L('一週內')), column(['沒有日期'], L('沒有日期')));
+  }
+  // 交代頁右邊的「今天」，手機不顯示
+  const todays = eventsOn(data.events, today);
+  $('butlerToday').replaceChildren(h('h3', { className: 'group' }, L('今天')),
+    ...(todays.length ? todays.map(e => eventCard(e, today, endOf(e) <= now)) : [h('p', { className: 'hint' }, L('今天沒有安排'))]),
+    ...todoGroups(['逾期', '今天'], ''));
 
   // 行事曆
   $('month').textContent = midnight(selected).toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
@@ -811,7 +819,7 @@ $('ask').onsubmit = async e => {
 // ---- 定時：提醒、換日、同步、換新登入 ----
 let lastCheck = Date.now(), lastSync = Date.now();
 const desktop = matchMedia('(pointer: fine)').matches; // 手機由 Google 日曆 App 提醒，避免重複
-const idle = () => !busy && !$('askText').value && !$('quick').elements.text.value && !document.querySelector('dialog[open]');
+const idle = () => !busy && !$('askText').value && !$('quick').elements.text.value && !$('quickTodo').elements.text.value && !document.querySelector('dialog[open]');
 function tick() {
   const now = Date.now(), today = ymd(new Date());
   const text = e => (e.allDay ? fullDate(e.start) : `${relDay(ymd(startOf(e)), today)} ${hm(startOf(e))}`);
@@ -836,7 +844,7 @@ function tick() {
 
 $('sync').onclick = syncAll;
 $('add').onclick = () => openSheet(document.body.dataset.view === 'calendar' ? { kind: 'event', day: selected } : document.body.dataset.view === 'today' ? { day: ymd(new Date()) } : {});
-$('quick').onsubmit = async e => {
+$('quick').onsubmit = $('quickTodo').onsubmit = async e => {
   e.preventDefault();
   const box = e.target.elements.text, text = box.value.trim(), p = parseQuick(text, new Date());
   if (!text || box.readOnly) return;
@@ -880,7 +888,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.19i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.20i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));
