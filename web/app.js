@@ -2,7 +2,7 @@ import './i18n.js';
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
-import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT, pickSlot, pickDay } from './logic.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT, pickSlot, pickDay, around, joinRanges, mergeEvents, nearby } from './logic.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -351,18 +351,21 @@ async function refresh() {
   const mine = ++latest;
   try {
     const today = ymd(new Date());
-    // 看別的月份時，一週的畫面、小月曆和提醒仍需要這個月和今天起七天的行程
-    const ranges = [...new Set([selected, today].map(d => monthGrid(d)[0]))].map(d => [d, addDays(d, 42)]);
-    if (addDays(today, 7) > addDays(monthGrid(today)[0], 42)) ranges.push([today, addDays(today, 7)]);
-    if (!wide.matches) ranges.push([weekStart, addDays(weekStart, 28)]);
+    // 目前看的和今天所在的月份，各連前後一個月一起抓，翻頁時資料已經在手上。看過的月份留在 data 裡
+    const ranges = joinRanges([around(selected), around(today),
+      ...(wide.matches ? [] : [[addDays(weekStart, -28), addDays(weekStart, 56)]])]);
     const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
       [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
     if (mine !== latest) return;
     if (G.isDemo()) notice(L('試用中，資料只存在這台裝置。'), L('同步設定'), openSettings); else notice('');
-    const fresh = { todos, cals, events: [...new Map(events.map(e => [e.key, e])).values()] };
+    // 換了帳號就整份丟掉，不能看到上一個人的行程
+    const who = list => list.find(c => c.primary)?.id;
+    const old = who(data.cals) === who(cals) ? data.events : [];
+    const fresh = { todos, cals, events: mergeEvents(old, events, ranges, cals.map(c => c.id)) };
     if (JSON.stringify(fresh) === JSON.stringify(data)) return; // 沒變就不重畫，免得打斷正在操作的焦點
     data = fresh;
-    try { localStorage.setItem('snapshot', JSON.stringify(data)); } catch { /* 空間滿了只是少了離線畫面 */ }
+    try { localStorage.setItem('snapshot', JSON.stringify({ ...data, events: nearby(data.events, today) })); }
+    catch { localStorage.removeItem('snapshot'); /* 空間滿了只是少了離線畫面，留著舊的反而會顯示過期內容 */ }
     render();
   } catch (err) {
     if (mine === latest) fail(err);
@@ -887,7 +890,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.17i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.18i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

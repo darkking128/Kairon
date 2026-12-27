@@ -187,3 +187,14 @@ test('時間表和月曆的點選', () => {
   assert.deepEqual(L.pickDay('2026-12-30', '', '2027-01-02', true), { startDate: '2026-12-30', endDate: '2027-01-02' });
   assert.deepEqual(L.pickDay('2026-12-30', '', '2026-12-01', true), { startDate: '2026-12-01', endDate: '' });
 });
+
+test('看過的月份：抓到的範圍整段換新，別的月份留著', () => {
+  const e = (key, start, cal = 'a') => ({ ...ev(start, start.length === 10 ? L.addDays(start, 1) : start), key, cal });
+  const old = [e('gone', '2026-12-10'), e('far', '2026-07-01'), e('unchecked', '2026-07-02', 'b'), e('moved', '2026-07-03')];
+  const got = L.mergeEvents(old, [e('new', '2026-12-11'), e('moved', '2026-12-12')], [['2026-11-29', '2027-02-07']], ['a']);
+  assert.deepEqual(got.map(x => x.key), ['far', 'moved', 'new']);
+  assert.equal(got[1].start, '2026-12-12');
+  assert.deepEqual(L.nearby([e('old', '2025-11-30'), e('ok', '2026-01-05'), e('late', '2028-02-01')], '2026-12-28').map(x => x.key), ['ok']);
+  assert.deepEqual(L.joinRanges([['2027-03-01', '2027-04-01'], ['2026-11-01', '2027-01-10'], ['2027-01-01', '2027-02-01']]), [['2026-11-01', '2027-02-01'], ['2027-03-01', '2027-04-01']]);
+  assert.equal(L.addMonths('2027-01-31', -1), '2026-12-01');
+});

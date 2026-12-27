@@ -265,3 +265,29 @@ export function pickDay(startDate, endDate, day, choosingEnd) {
   const span = endDate && startDate ? Math.round((midnight(endDate) - midnight(startDate)) / 86400000) : 0;
   return { startDate: day, endDate: endDate && addDays(day, span) };
 }
+
+// ---- 看過的月份存下來 ----
+export function addMonths(day, n) { // 只用到月份，一律回那個月的 1 號
+  const d = midnight(day.slice(0, 8) + '01');
+  d.setMonth(d.getMonth() + n);
+  return ymd(d);
+}
+// 某一天所在月份的前一個月到後一個月（月曆格子的範圍，結束日不含）
+export const around = day => [monthGrid(addMonths(day, -1))[0], addDays(monthGrid(addMonths(day, 1))[41], 1)];
+// 重疊或相接的範圍併成一段，少發幾次請求
+export function joinRanges(ranges) {
+  const out = [];
+  for (const [from, to] of [...ranges].sort()) {
+    const last = out.at(-1);
+    if (last && from <= last[1]) last[1] = to > last[1] ? to : last[1]; else out.push([from, to]);
+  }
+  return out;
+}
+const within = (e, [from, to]) => startOf(e) < midnight(to) && (endOf(e) > midnight(from) || startOf(e) >= midnight(from));
+// 剛抓到的範圍整段用新結果取代（別處刪掉的才不會殘留），其他月份留著；取消勾選的日曆一起拿掉
+export function mergeEvents(old, fresh, ranges, calIds) {
+  const kept = old.filter(e => calIds.includes(e.cal) && !ranges.some(r => within(e, r)));
+  return [...new Map([...kept, ...fresh].map(e => [e.key, e])).values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+// 只存今天前後各 12 個月
+export const nearby = (events, today) => events.filter(e => within(e, [addMonths(today, -12), addMonths(today, 13)]));
