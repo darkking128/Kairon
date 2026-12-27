@@ -20,7 +20,7 @@ data.todos.forEach(t => { t.tags ||= []; }); // 舊版存下的畫面沒有標�
 let selected = ymd(new Date());
 let tagFilter = '';
 let lastDay = selected;
-// 手機的月曆只放三週，下面才看得到那天的詳情；這是第一列的星期日
+// 手機的月曆只放四週，下面才看得到那天的詳情；這是第一列的星期日
 const sunday = day => addDays(day, -midnight(day).getDay());
 let weekStart = sunday(selected);
 let busy = false;          // AI 執行中
@@ -164,11 +164,11 @@ function render() {
   // 行事曆
   $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
   const due = day => data.todos.filter(t => !t.done && t.due === day);
-  if (selected < weekStart || selected > addDays(weekStart, 20)) weekStart = sunday(selected);
-  const cells3 = () => Array.from({ length: 21 }, (_, i) => addDays(weekStart, i));
-  $('prev').ariaLabel = wide.matches ? '上個月' : '前三週';
-  $('nextMonth').ariaLabel = wide.matches ? '下個月' : '後三週';
-  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...(wide.matches ? monthGrid(selected) : cells3()).map(day => {
+  if (selected < weekStart || selected > addDays(weekStart, 27)) weekStart = sunday(selected);
+  const cells4 = () => Array.from({ length: 28 }, (_, i) => addDays(weekStart, i));
+  $('prev').ariaLabel = wide.matches ? '上個月' : '前四週';
+  $('nextMonth').ariaLabel = wide.matches ? '下個月' : '後四週';
+  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...(wide.matches ? monthGrid(selected) : cells4()).map(day => {
     const list = eventsOn(data.events, day), tasks = due(day);
     // 格子放得下三件，其餘寫「+N」
     const marks = [
@@ -202,8 +202,8 @@ function go(day, start = weekStart) {
   if (inGrid) $('grid').querySelector(`[data-day="${day}"]`)?.focus();
   if (turned) refresh();
 }
-// 上一頁／下一頁：電腦翻一個月，手機翻三週
-const page = n => (wide.matches ? month(n) : go(addDays(selected, 21 * n), addDays(weekStart, 21 * n)));
+// 上一頁／下一頁：電腦翻一個月，手機翻四週
+const page = n => (wide.matches ? month(n) : go(addDays(selected, 28 * n), addDays(weekStart, 28 * n)));
 function month(n) {
   const d = midnight(selected.slice(0, 8) + '01');
   d.setMonth(d.getMonth() + n);
@@ -279,7 +279,7 @@ async function refresh() {
     // 看別的月份時，一週的畫面、小月曆和提醒仍需要這個月和今天起七天的行程
     const ranges = [...new Set([selected, today].map(d => monthGrid(d)[0]))].map(d => [d, addDays(d, 42)]);
     if (addDays(today, 7) > addDays(monthGrid(today)[0], 42)) ranges.push([today, addDays(today, 7)]);
-    if (!wide.matches) ranges.push([weekStart, addDays(weekStart, 21)]);
+    if (!wide.matches) ranges.push([weekStart, addDays(weekStart, 28)]);
     const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
       [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
     if (mine !== latest) return;
@@ -711,7 +711,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.10i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.11i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
