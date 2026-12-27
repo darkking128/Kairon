@@ -1,5 +1,7 @@
 # Kairon
 
+繁體中文 | [English](README.en.md)
+
 [![test](https://github.com/darkking128/Kairon/actions/workflows/test.yml/badge.svg)](https://github.com/darkking128/Kairon/actions/workflows/test.yml)
 
 您的日常幫手：待辦、行事曆、信件和提醒放在一起，Windows、iPhone 和瀏覽器都能用。

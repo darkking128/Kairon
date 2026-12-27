@@ -20,6 +20,9 @@ data.todos.forEach(t => { t.tags ||= []; }); // 舊版存下的畫面沒有標�
 let selected = ymd(new Date());
 let tagFilter = '';
 let lastDay = selected;
+// 手機的月曆只放三週，下面才看得到那天的詳情；這是第一列的星期日
+const sunday = day => addDays(day, -midnight(day).getDay());
+let weekStart = sunday(selected);
 let busy = false;          // AI 執行中
 let latest = 0;            // 只採用最後一次同步的結果
 let chat = JSON.parse(sessionStorage.getItem('chat') || '{"log":[],"messages":[]}');
@@ -28,7 +31,11 @@ let chat = JSON.parse(sessionStorage.getItem('chat') || '{"log":[],"messages":[]
 const VIEWS = ['today', 'todos', 'calendar', 'butler', 'settings', ...(win ? ['mail'] : [])];
 const scroller = win ? document.body : document.scrollingElement; // 電腦版上面有視窗列，由 body 捲動
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const wide = matchMedia('(min-width: 60rem)');
+const wide = matchMedia(win ? 'all' : '(min-width: 60rem)');
+// 電腦版不管視窗多窄都用電腦版面，手機版面只給手機：把樣式表的分界改成一定成立／一定不成立
+if (win) for (const sheet of document.styleSheets) for (const r of sheet.cssRules) {
+  if (r.media) r.media.mediaText = r.media.mediaText.replace('(min-width: 60rem)', '(min-width: 0px)').replace('(max-width: 59.99rem)', '(max-width: 0px)');
+}
 // 電腦上的選單位置和明暗。明暗在電腦版由主程式記住，信件頁也用同一個
 const root = document.documentElement;
 root.dataset.nav = localStorage.getItem('nav') || 'top';
@@ -157,7 +164,11 @@ function render() {
   // 行事曆
   $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
   const due = day => data.todos.filter(t => !t.done && t.due === day);
-  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...monthGrid(selected).map(day => {
+  if (selected < weekStart || selected > addDays(weekStart, 20)) weekStart = sunday(selected);
+  const cells3 = () => Array.from({ length: 21 }, (_, i) => addDays(weekStart, i));
+  $('prev').ariaLabel = wide.matches ? '上個月' : '前三週';
+  $('nextMonth').ariaLabel = wide.matches ? '下個月' : '後三週';
+  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...(wide.matches ? monthGrid(selected) : cells3()).map(day => {
     const list = eventsOn(data.events, day), tasks = due(day);
     // 格子放得下三件，其餘寫「+N」
     const marks = [
@@ -167,7 +178,7 @@ function render() {
     const b = h('button', {
       className: day.slice(0, 7) === selected.slice(0, 7) ? '' : 'other',
       ariaLabel: `${fullDate(day)}，${list.length} 個行程，${tasks.length} 件待辦`, ariaPressed: String(day === selected),
-      onclick: () => { go(day); if (matchMedia('(max-width: 59.99rem)').matches) $('dayHead').scrollIntoView({ behavior: 'smooth' }); }, data: { day },
+      onclick: () => go(day), data: { day },
     }, h('b', {}, String(+day.slice(8))), h('span', { className: 'marks' }, ...marks.slice(0, 3), marks.length > 3 && h('em', {}, `+${marks.length - 3}`)));
     if (day === today) b.ariaCurrent = 'date';
     return b;
@@ -178,16 +189,21 @@ function render() {
     ...(tasks.length ? [h('h3', { className: 'group' }, '待辦'), h('ul', {}, ...tasks.map(t => todoRow(t, selected)))] : []));
 }
 
-function go(day) {
+function go(day, start = weekStart) {
+  const before = weekStart;
+  weekStart = start;
   const sameMonth = day.slice(0, 7) === selected.slice(0, 7);
   const inGrid = $('grid').contains(document.activeElement);
   const way = Math.sign(midnight(day) - midnight(selected));
   selected = day;
   render();
-  if (!sameMonth) slide($('grid'), way);
-  if (inGrid) $('grid').querySelector(`[data-day="${day}"]`).focus();
-  if (!sameMonth) refresh();
+  const turned = !sameMonth || !wide.matches && weekStart !== before;
+  if (turned) slide($('grid'), way);
+  if (inGrid) $('grid').querySelector(`[data-day="${day}"]`)?.focus();
+  if (turned) refresh();
 }
+// 上一頁／下一頁：電腦翻一個月，手機翻三週
+const page = n => (wide.matches ? month(n) : go(addDays(selected, 21 * n), addDays(weekStart, 21 * n)));
 function month(n) {
   const d = midnight(selected.slice(0, 8) + '01');
   d.setMonth(d.getMonth() + n);
@@ -263,6 +279,7 @@ async function refresh() {
     // 看別的月份時，一週的畫面、小月曆和提醒仍需要這個月和今天起七天的行程
     const ranges = [...new Set([selected, today].map(d => monthGrid(d)[0]))].map(d => [d, addDays(d, 42)]);
     if (addDays(today, 7) > addDays(monthGrid(today)[0], 42)) ranges.push([today, addDays(today, 7)]);
+    if (!wide.matches) ranges.push([weekStart, addDays(weekStart, 21)]);
     const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
       [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
     if (mine !== latest) return;
@@ -666,10 +683,10 @@ $('quick').onsubmit = async e => {
 };
 document.querySelector('#v-today .gear').onclick = openSettings;
 $('addOnDay').onclick = () => openSheet({ kind: 'event', day: selected });
-$('prev').onclick = () => month(-1);
-$('nextMonth').onclick = () => month(1);
-$('goToday').onclick = () => go(ymd(new Date()));
-swipe($('grid'), null, () => month(-1), () => month(1));
+$('prev').onclick = () => page(-1);
+$('nextMonth').onclick = () => page(1);
+$('goToday').onclick = () => go(ymd(new Date()), sunday(ymd(new Date())));
+swipe($('grid'), null, () => page(-1), () => page(1));
 // 滾輪換月。頁面還能捲就先捲，捲到底才換
 let wheeled = 0;
 $('grid').addEventListener('wheel', e => {
@@ -694,7 +711,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.8i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.10i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
