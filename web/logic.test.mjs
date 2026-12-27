@@ -69,6 +69,20 @@ test('一週：空的日子併成一組，今天自成一列', () => {
   assert.deepEqual(rows(['2026-12-29', '2026-12-30']), ['28', '29', '30', '31,1,2,3']);
 });
 
+test('標籤：只認備註最後一行，原本的文字和 # 不動', () => {
+  const back = raw => { const t = L.splitTags(raw); return [t.notes, t.tags.join()]; };
+  assert.deepEqual(back('附圖表\n#急件 #作業'), ['附圖表', '急件,作業']);
+  assert.deepEqual(back('#急件'), ['', '急件']);
+  for (const raw of ['', '看 #3 和 #作業', '第一行\n#作業 要交', '#12', '# 標題', '#作業\n之後的字']) assert.deepEqual(back(raw), [raw, '']);
+  for (const raw of ['附圖表\n#急件 #作業', '兩行\n\n#a', '#急件', '沒有標籤']) { const t = L.splitTags(raw); assert.equal(L.joinTags(t.notes, t.tags), raw); }
+  const p = s => { const r = L.parseQuick(s, new Date('2026-12-23T10:00')); return [r.title, r.date, r.tags.join()]; };
+  assert.deepEqual(p('明天交報告 #作業 #急件'), ['交報告', '2026-12-24', '作業,急件']);
+  assert.deepEqual(p('＃採買 買牛奶'), ['買牛奶', '', '採買']);
+  assert.deepEqual(p('寫 C# 作業 #3'), ['寫 C# 作業 #3', '', '']);
+  const g = L.groupTodos([{ due: '2026-12-24', tags: [] }, { due: '2026-12-26', tags: ['急件'] }], '2026-12-23');
+  assert.deepEqual(g.一週內.map(t => t.due), ['2026-12-26', '2026-12-24']);
+});
+
 test('口語輸入', () => {
   const now = new Date('2026-12-23T10:00'); // 週三
   const p = (s, at = now) => { const r = L.parseQuick(s, at); return [r.title, r.date, r.time, r.endTime, r.repeat].join('|'); };
@@ -122,7 +136,7 @@ test('試用模式：重複行程只改或刪一次', async () => {
   globalThis.localStorage = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
   const { startDemo, demoApi } = await import('./demo.js');
   startDemo();
-  const base = 'https://www.googleapis.com/calendar/v3/calendars/demo/events', today = L.ymd(new Date());
+  const base = 'https://www.googleapis.com/calendar/v3/calendars/課程/events', today = L.ymd(new Date());
   const query = { timeMin: L.midnight(today).toISOString(), timeMax: L.midnight(L.addDays(today, 28)).toISOString() };
   const lessons = () => demoApi(base, { query }).items.filter(e => /英文課/.test(e.summary));
   assert.equal(lessons().length, 4);
@@ -130,6 +144,10 @@ test('試用模式：重複行程只改或刪一次', async () => {
   assert.equal(lessons().length, 3);
   demoApi(`${base}/${lessons()[0].id}`, { method: 'PATCH', body: { summary: '英文課停課' } });
   assert.deepEqual(lessons().map(e => e.summary).sort(), ['英文課', '英文課', '英文課停課']);
+  const one = lessons().find(e => e.summary === '英文課停課');
+  demoApi(`${base}/${one.id}/move`, { method: 'POST', query: { destination: '作業' } });
+  assert.equal(lessons().length, 2);
+  assert.ok(demoApi(base.replace('課程', '作業'), { query }).items.some(e => e.id === one.id));
 });
 
 test('從 Claude 的回覆找出 JSON', async () => {

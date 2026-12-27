@@ -40,7 +40,7 @@ export async function ask(text, history, cals) {
   const loadTodos = async () => (await G.getTodos()).filter(t => !t.done).map(t => {
     const key = t.list + '|' + t.id;
     seen.set(key, t);
-    return { key, title: t.title, due: t.due, notes: t.notes };
+    return { key, title: t.title, due: t.due, notes: t.notes, tags: t.tags };
   });
 
   const tools = [

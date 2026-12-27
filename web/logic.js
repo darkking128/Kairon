@@ -28,12 +28,24 @@ export function eventsOn(events, day) {
     .sort((a, b) => b.allDay - a.allDay || startOf(a) - startOf(b));
 }
 
+// ---- 標籤 ----
+// Google Tasks 沒有標籤欄位，所以寫在備註最後一行，例如「#急件 #作業」。整行都是標籤才算，內文裡的 # 不會動到。
+export const URGENT = '急件';
+export const isTag = s => /^[^\s#＃]+$/.test(s) && !/^\d+$/.test(s); // 「#3」是編號，不是標籤
+export function splitTags(raw) {
+  const at = raw.trimEnd().lastIndexOf('\n') + 1, words = raw.slice(at).trim().split(/\s+/);
+  if (!words.every(w => w[0] === '#' && isTag(w.slice(1)))) return { notes: raw, tags: [] };
+  return { notes: raw.slice(0, Math.max(0, at - 1)), tags: [...new Set(words.map(w => w.slice(1)))] };
+}
+export const joinTags = (notes, tags) => [notes, tags.map(t => '#' + t).join(' ')].filter(Boolean).join('\n');
+const urgentFirst = (a, b) => (b.tags || []).includes(URGENT) - (a.tags || []).includes(URGENT);
+
 export function groupTodos(todos, today) {
   const groups = { 逾期: [], 今天: [], 一週內: [], 之後: [], 沒有日期: [], 今天完成: [] };
   for (const t of todos) {
     groups[t.done ? '今天完成' : !t.due ? '沒有日期' : t.due < today ? '逾期' : t.due === today ? '今天' : t.due < addDays(today, 7) ? '一週內' : '之後'].push(t);
   }
-  for (const g of Object.values(groups)) g.sort((a, b) => a.due.localeCompare(b.due));
+  for (const g of Object.values(groups)) g.sort((a, b) => urgentFirst(a, b) || a.due.localeCompare(b.due));
   return groups;
 }
 
@@ -157,10 +169,11 @@ function clock(m, i, inherit) {
   return { part, minutes: h * 60 + min };
 }
 
-// 回傳認出的 { title, date, time, endDate, endTime, repeat, remind }，沒認出的欄位是空字串
+// 回傳認出的 { title, date, time, endDate, endTime, repeat, remind, tags }，沒認出的欄位是空字串
 export function parseQuick(text, now) {
   const today = ymd(now), wd = (now.getDay() + 6) % 7; // 週一是 0
-  const out = { title: text, date: '', time: '', endDate: '', endTime: '', repeat: '', remind: false };
+  const out = { title: text, date: '', time: '', endDate: '', endTime: '', repeat: '', remind: false, tags: [] };
+  out.title = text.replace(/(^|\s)[#＃]([^\s#＃]+)/g, (all, gap, t) => { if (!isTag(t)) return all; if (!out.tags.includes(t)) out.tags.push(t); return gap; });
   const take = (re, use) => {
     const m = re.exec(out.title);
     if (!m) return false;

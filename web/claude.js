@@ -3,7 +3,15 @@ import { host } from './host.js';
 import * as G from './google.js';
 import { checkDay, splitWhen, toGoogleTimes, eventsOn, startOf, endOf, addDays, ymd, hm, relDay } from './logic.js';
 
-const PROMPT = (now, history, text) => `你是使用者的私人助理 Kairon。使用者的話常常很短、不完整，請推測他想做什麼，找出這段話裡的每一件事。最後只輸出一個 JSON，不要其他文字，也不要用程式碼區塊。
+// 分類標準跟 Discord 機器人的 CRITERIA 相同；只列出這個帳號真的有的日曆，其餘放主日曆
+const CRITERIA = {
+  考試: '自己要參加的考試、小考、期中考、期末考、測驗、檢定',
+  作業: '需要交出東西的事：作業、報告、專題、論文、截止日',
+  課程: '上課、補課、實驗、討論課、講座、演講、讀書會',
+  聚餐活動: '聚餐、約會、社團、出遊、生日、運動、看電影、遊戲',
+};
+const kinds = cals => cals.filter(c => !c.primary && CRITERIA[c.summary] && G.canWrite(c));
+const PROMPT = (now, history, text, cats) => `你是使用者的私人助理 Kairon。使用者的話常常很短、不完整，請推測他想做什麼，找出這段話裡的每一件事。最後只輸出一個 JSON，不要其他文字，也不要用程式碼區塊。
 現在是 ${ymd(now)}（星期${'日一二三四五六'[now.getDay()]}）${hm(now)}，時區 ${Intl.DateTimeFormat().resolvedOptions().timeZone}。「下週三」「明天」等相對日期請換算成實際日期。
 行程和待辦怎麼分：
 - 行程是「某個日子會發生、到時候要記得的事」：考試、上課、聚餐、續約或退訂的日子、繳費日、生日。日期超過兩週的事放行程。沒講時間就是整天。
@@ -11,7 +19,8 @@ const PROMPT = (now, history, text) => `你是使用者的私人助理 Kairon。
 - 明講「行事曆」就放行程，明講「待辦」就放待辦。標題不要包含這幾個字。同一件事只輸出一個。
 - 「退訂」「解約」是要自己去處理的事，不是取消行程。
 格式：{"items":[...]}，每個 item 是下列其中一種：
-- 新增行程：{"type":"event","summary":"標題，不含地點","allDay":false,"startTime":"2026-11-18T15:00:00","endTime":"沒講就開始後一小時；整天就是隔天 00:00:00","location":"地點或空字串"}
+- 新增行程：{"type":"event","summary":"標題，不含地點","allDay":false,"startTime":"2026-11-18T15:00:00","endTime":"沒講就開始後一小時；整天就是隔天 00:00:00","location":"地點或空字串"${cats.length ? ',"category":"分類"' : ''}}${cats.length ? `
+  category 選一個：${cats.map(c => `${c.summary}（${CRITERIA[c.summary]}）`).join('；')}；其他（以上都不是，或拿不準）` : ''}
 - 新增待辦：{"type":"todo","title":"內容","due":"YYYY-MM-DD 或 null"}
 - 查行程：{"type":"query","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}
 - 查待辦：{"type":"todos"}
@@ -45,14 +54,14 @@ const when = e => e.allDay ? '整天' : `${hm(startOf(e))}–${hm(endOf(e))}`;
 
 export async function ask(text, log, cals) {
   const history = log.filter(([who]) => who !== 'error').slice(-12).map(([who, t]) => (who === 'me' ? '我:' : '你:') + t.slice(0, 600)).join('\n');
-  const items = parseReply(await host('ask', { prompt: PROMPT(new Date(), history, text) }));
+  const items = parseReply(await host('ask', { prompt: PROMPT(new Date(), history, text, kinds(cals)) }));
   const offer = items.find(it => it.type === 'other' && it.offer?.startTime && it.offer.endTime)?.offer;
   const today = ymd(new Date());
   let open;
   const run = {
     async event(it) {
       const e = toEvent(it);
-      await G.addEvent(e);
+      await G.addEvent({ ...e, cal: kinds(cals).find(c => c.summary === it.category)?.id });
       const day = e.start.date || ymd(new Date(e.start.dateTime));
       return `已加入行事曆：${e.title}，${relDay(day, today)}${e.start.date ? '' : ' ' + hm(new Date(e.start.dateTime))}${e.location ? '，' + e.location : ''}`;
     },

@@ -1,6 +1,6 @@
 // Google 登入、Tasks（待辦）、Calendar（行程）
 import { CLIENT_ID } from './config.js';
-import { ymd, midnight } from './logic.js';
+import { ymd, midnight, splitTags, joinTags } from './logic.js';
 import { demoApi } from './demo.js';
 import { host } from './host.js';
 
@@ -61,7 +61,7 @@ export function finishLogin() {
 export async function logout() {
   if (host) await host('googleLogout');
   token = null;
-  ['token', 'account', 'snapshot', 'aiKey', 'demo'].forEach(k => localStorage.removeItem(k));
+  ['token', 'account', 'snapshot', 'aiKey', 'demo', 'tagColors'].forEach(k => localStorage.removeItem(k));
   sessionStorage.clear();
 }
 
@@ -111,11 +111,12 @@ export async function getTodos() {
   const found = await Promise.all(lists.flatMap(l => [{ showCompleted: false }, { showCompleted: true, showHidden: true, completedMin }].map(async q =>
     (await all(`${TASKS}lists/${enc(l.id)}/tasks`, { ...q, maxResults: 100 }))
       .filter(t => (t.status === 'completed') === q.showCompleted)
-      .map(t => ({ id: t.id, list: l.id, title: t.title || '（沒有標題）', due: (t.due || '').slice(0, 10), notes: t.notes || '', done: q.showCompleted })))));
+      .map(t => ({ id: t.id, list: l.id, title: t.title || '（沒有標題）', due: (t.due || '').slice(0, 10), ...splitTags(t.notes || ''), done: q.showCompleted })))));
   return found.flat();
 }
-export const addTodo = t => api(TASKS + 'lists/@default/tasks', { method: 'POST', body: { title: t.title, notes: t.notes || '', due: due(t.due) } });
-export const updateTodo = (t, c) => api(todoUrl(t), { method: 'PATCH', body: { ...c, ...('due' in c && { due: due(c.due) }) } });
+export const addTodo = t => api(TASKS + 'lists/@default/tasks', { method: 'POST', body: { title: t.title, notes: joinTags(t.notes || '', t.tags || []), due: due(t.due) } });
+export const updateTodo = (t, { tags, ...c }) => api(todoUrl(t), { method: 'PATCH', body: {
+  ...c, ...('due' in c && { due: due(c.due) }), ...((tags || 'notes' in c) && { notes: joinTags(c.notes ?? t.notes, tags || t.tags) }) } });
 export const setDone = (t, done) => api(todoUrl(t), { method: 'PATCH', body: done ? { status: 'completed' } : { status: 'needsAction', completed: null } });
 export const deleteTodo = t => api(todoUrl(t), { method: 'DELETE' });
 
@@ -144,7 +145,7 @@ export async function getEvents(cals, from, to) {
       link: e.htmlLink,
       color: c.backgroundColor || '#1f5a4c',
       // 有邀請別人的行程到 Google 日曆改，避免對方沒收到異動通知
-      editable: ['owner', 'writer'].includes(c.accessRole) && !e.attendees && (e.eventType || 'default') === 'default',
+      editable: canWrite(c) && !e.attendees && (e.eventType || 'default') === 'default',
       minutes: (e.reminders?.useDefault ? c.defaultReminders || [] : e.reminders?.overrides || [])
         .filter(r => r.method === 'popup').map(r => r.minutes),
     }))));
@@ -164,7 +165,7 @@ export function addEvent(e) {
   const body = eventBody(e);
   // Google 規定重複行程要附時區
   if (e.repeat && e.start.dateTime) body.start.timeZone = body.end.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return api(CAL + 'calendars/primary/events', { method: 'POST', body });
+  return api(`${CAL}calendars/${enc(e.cal || 'primary')}/events`, { method: 'POST', body });
 }
 export function updateEvent(old, c) {
   const body = eventBody(c);
@@ -172,4 +173,7 @@ export function updateEvent(old, c) {
   if (body.start) for (const k of ['start', 'end']) body[k] = { date: null, dateTime: null, ...body[k] };
   return api(`${CAL}calendars/${enc(old.cal)}/events/${enc(old.id)}`, { method: 'PATCH', body });
 }
+// 換分類就是搬到另一個日曆。用 Google 的搬移，不是刪掉重建，所以連結和提醒都還在
+export const canWrite = c => ['owner', 'writer'].includes(c.accessRole);
+export const moveEvent = (e, cal) => api(`${CAL}calendars/${enc(e.cal)}/events/${enc(e.id)}/move`, { method: 'POST', query: { destination: cal } });
 export const deleteEvent = e => api(`${CAL}calendars/${enc(e.cal)}/events/${enc(e.id)}`, { method: 'DELETE' });

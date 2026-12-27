@@ -36,6 +36,8 @@ nav { flex:1; overflow:auto; display:flex; flex-direction:column; gap:1px; }
 .branch { display:flex; align-items:center; padding-left:calc(var(--depth) * 14px); }
 .branch .navitem { min-width:0; padding-left:4px; }
 .branch .navitem.unread .name { font-weight:700; color:var(--text); }
+.branch > .icon { flex:none; width:24px; height:28px; padding:0; justify-content:center; }
+@media (hover:hover) { .branch:not(:hover, :has(:focus-visible)) > .icon { width:0; opacity:0; overflow:hidden; } }
 .fold { flex:none; width:22px; height:30px; justify-content:center; border:0; background:none; padding:0; color:var(--dim); }
 .fold svg.i, .heading svg.i { width:14px; height:14px; transition:rotate .15s; }
 [aria-expanded=true] > svg.i { rotate:90deg; }

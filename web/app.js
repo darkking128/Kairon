@@ -1,7 +1,7 @@
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
-import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick } from './logic.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT } from './logic.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -16,7 +16,9 @@ const color = c => `--c:${/^#[\da-f]{3,8}$/i.test(c) ? c : '#2f8f74'}`;
 const fullDate = day => midnight(day).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
 
 let data = JSON.parse(localStorage.getItem('snapshot') || '{"todos":[],"events":[],"cals":[]}');
+data.todos.forEach(t => { t.tags ||= []; }); // 舊版存下的畫面沒有標籤
 let selected = ymd(new Date());
+let tagFilter = '';
 let lastDay = selected;
 let busy = false;          // AI 執行中
 let latest = 0;            // 只採用最後一次同步的結果
@@ -46,19 +48,28 @@ function route() {
   scroller.scrollTo(0, view === 'butler' ? scroller.scrollHeight : 0);
 }
 
+// ---- 標籤 ----
+// shortcut: 顏色只存在這台裝置，要跨裝置同步時再找地方放
+const PALETTE = ['#4285f4', '#e8710a', '#2f8f74', '#8e63ce', '#c2417c', '#b58900', '#00838f', '#7a5c48'];
+const tagColors = () => JSON.parse(localStorage.getItem('tagColors') || '{}');
+const saveColors = c => localStorage.setItem('tagColors', JSON.stringify(c));
+const tagColor = t => (t === URGENT ? '#d93025' : tagColors()[t] || PALETTE[[...t].reduce((n, c) => n + c.codePointAt(0), 0) % PALETTE.length]);
+const tagNames = () => [...new Set([URGENT, ...Object.keys(tagColors()), ...data.todos.flatMap(t => t.tags)])];
+const chip = (text, c, on, onclick) => h('button', { className: 'chip' + (c ? ' dot' : ''), style: c && color(c), ariaPressed: String(on), onclick }, text);
+
 function todoRow(t, shown) { // shown：這一列已經寫明的日期
   const today = ymd(new Date());
-  const li = h('li', { className: 'todo' });
+  const li = h('li', { className: 'todo' + (t.tags.includes(URGENT) && !t.done ? ' urgent' : '') });
   li.append(h('div', { className: 'slide' },
     h('button', { className: 'done', role: 'checkbox', ariaChecked: String(t.done), ariaLabel: `完成「${t.title}」`, onclick: () => finish(t, li) }),
     h('button', { className: 'item', onclick: () => openSheet({ kind: 'todo', item: t }) },
-      h('span', {}, t.title, t.notes && h('small', {}, t.notes)),
+      h('span', {}, t.title, t.notes && h('small', {}, t.notes), t.tags.length && h('span', { className: 'tags' }, ...t.tags.map(x => h('i', { style: color(tagColor(x)) }, x)))),
       t.due && t.due !== today && t.due !== shown && !t.done && h('time', { dateTime: t.due, className: t.due < today ? 'late' : '' }, relDay(t.due, today)))));
   if (!t.done) swipe(li, li.firstChild, () => finish(t, li), () => postpone(t));
   return li;
 }
-function todoGroups(names, empty) {
-  const all = groupTodos(data.todos, ymd(new Date()));
+function todoGroups(names, empty, list = data.todos) {
+  const all = groupTodos(list, ymd(new Date()));
   const groups = names.filter(n => all[n].length);
   if (!groups.length) return [empty];
   return groups.flatMap(name => [
@@ -99,7 +110,7 @@ function render() {
   $('progress').replaceChildren(...(total ? [
     ...(total <= 10 ? Array.from({ length: total }, (_, i) => h('i', { className: i < done ? 'on' : '' })) : []),
     h('span', {}, `辦完 ${done} / ${total} 件`)] : []));
-  const open = data.todos.filter(t => !t.done), dueOn = day => open.filter(t => t.due === day);
+  const open = Object.values(g).slice(0, 5).flat(), dueOn = day => open.filter(t => t.due === day); // 用分好組的順序，急件在前
   const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
   $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
     const [day] = days, events = eventsOn(data.events, day), todos = dueOn(day), names = days.map(d => relDay(d, today));
@@ -129,7 +140,13 @@ function render() {
   $('otherTodos').replaceChildren(...todoGroups(['沒有日期', '之後', '今天完成'], h('p', { className: 'hint' }, open.length ? '有日期的待辦列在那一天。' : '沒有要辦的事。')));
 
   // 待辦
-  $('todos').replaceChildren(...todoGroups(Object.keys(g), empty('沒有待辦', '按「新增」，輸入「週五交作業」試試看。')));
+  const names = tagNames(), tagged = t => data.todos.filter(x => !x.done && x.tags.includes(t)).length;
+  if (!names.includes(tagFilter)) tagFilter = '';
+  const pick = t => () => { tagFilter = t; render(); [...$('tagBar').children].find(b => b.ariaPressed === 'true').focus(); };
+  $('tagBar').replaceChildren(chip('全部', '', !tagFilter, pick('')), ...names.map(t => chip(`${t} ${tagged(t) || ''}`.trim(), tagColor(t), t === tagFilter, pick(t))),
+    h('button', { className: 'link', onclick: openTags }, '管理標籤'));
+  $('todos').replaceChildren(...todoGroups(Object.keys(g), tagFilter ? empty(`沒有「${tagFilter}」的待辦`, '') : empty('沒有待辦', '按「新增」，輸入「週五交作業 #作業」試試看。'),
+    tagFilter ? data.todos.filter(t => t.tags.includes(tagFilter)) : data.todos));
 
   // 行事曆
   $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
@@ -216,7 +233,7 @@ async function signIn(silent) {
   }
 }
 function clearDemo() {
-  ['demo', 'snapshot'].forEach(k => localStorage.removeItem(k));
+  ['demo', 'snapshot', 'tagColors'].forEach(k => localStorage.removeItem(k));
   sessionStorage.removeItem('chat');
 }
 function fail(err) {
@@ -282,6 +299,20 @@ const moveLate = (list, button) => { button.disabled = true; moveTo(list, ymd(ne
 // ---- 新增與修改 ----
 const sheet = $('sheet'), form = sheet.querySelector('form'), f = form.elements;
 let editing, heard, raw, manual, kindPicked, base;
+let chosen = new Set(), typed = [], cal = ''; // 選了的標籤、其中從標題打字來的、選了的日曆
+const writable = () => data.cals.filter(G.canWrite);
+const calName = c => (c.primary ? '其他' : c.summary);
+function showChips() {
+  $('tagChips').replaceChildren(...[...new Set([...tagNames(), ...chosen])].map(t => chip(t, tagColor(t), chosen.has(t), e => {
+    if (!chosen.delete(t)) chosen.add(t);
+    e.currentTarget.ariaPressed = String(chosen.has(t));
+  })), h('button', { className: 'link', onclick: openTags }, '管理標籤'));
+  const cals = writable();
+  $('calField').hidden = cals.length < 2 || !!editing?.repeats; // Google 不能只搬重複行程的其中一次
+  $('calChips').replaceChildren(...cals.map(c => chip(calName(c), c.backgroundColor, c.id === cal, () => { cal = c.id; showChips(); [...$('calChips').children].find(b => b.ariaPressed === 'true').focus(); })));
+}
+// 行程沒有標籤：和日曆同名的當成分類，其餘留在標題，不要弄丟
+const leftover = () => heard.tags.filter(t => !writable().some(c => calName(c) === t)).map(t => ' #' + t).join('');
 
 function showKind() {
   const event = f.kind.value === 'event';
@@ -291,12 +322,17 @@ function showKind() {
   const lost = !event && heard?.time;
   $('heard').lastElementChild.hidden = !heard || lost;
   $('heard').firstElementChild.textContent = !heard ? '' : lost ? '待辦只記日期。要準時提醒，請選行程。'
-    : `會記成「${heard.title}」` + (heard.date ? `，${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
+    : `會記成「${heard.title}${event ? leftover() : ''}」` + (heard.date ? `，${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
 }
 function listen() {
   if (editing) return;
   const p = parseQuick(f.title.value, new Date());
-  heard = !raw && p.title && (p.date || p.remind) ? p : null;
+  heard = !raw && p.title && (p.date || p.remind || p.tags.length) ? p : null;
+  typed.forEach(t => chosen.delete(t));
+  typed = (heard?.tags || []).filter(t => !chosen.has(t));
+  typed.forEach(t => chosen.add(t));
+  if (heard) cal = writable().find(c => heard.tags.includes(calName(c)))?.id || cal;
+  showChips();
   if (!manual) {
     const v = heard || {};
     if (!kindPicked) f.kind.value = v.time || v.repeat ? 'event' : base.kind;
@@ -313,7 +349,8 @@ function listen() {
 
 function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {}) {
   form.reset();
-  editing = item; heard = null; raw = manual = kindPicked = false; base = { kind, day, notes };
+  editing = item; heard = null; chosen = new Set(kind === 'todo' ? item?.tags : []); typed = [];
+  cal = (kind === 'event' && item?.cal) || writable().find(c => c.primary)?.id || ''; raw = manual = kindPicked = false; base = { kind, day, notes };
   const event = item && kind === 'event';
   const before = event && {
     startDate: ymd(startOf(item)), startTime: item.allDay ? '' : hm(startOf(item)),
@@ -330,7 +367,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   $('sheetTitle').textContent = item ? (event ? '修改行程' : '修改待辦') : '要記下什麼？';
   if (event) for (const k in before) f[k].value = before[k];
   else if (item) { f.due.value = item.due; f.notes.value = item.notes; }
-  if (item) showKind(); else listen();
+  if (item) { showKind(); showChips(); } else listen();
 
   const error = form.querySelector('.error'), del = form.querySelector('.delete');
   const buttons = [...form.querySelectorAll('.buttons button')];
@@ -355,15 +392,19 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   form.onsubmit = e => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(form));
-    const title = (heard && !(v.kind === 'todo' && heard.time) ? heard.title : v.title).trim();
+    const title = (!heard ? v.title : v.kind === 'event' ? heard.title + leftover() : heard.time ? v.title.replace(/(^|\s)[#＃](\S+)/g, (all, gap, t) => (heard.tags.includes(t) ? gap : all)) : heard.title).trim();
     if (!title) { error.textContent = '請填名稱'; return; }
     run(async () => {
-      if (v.kind === 'todo') return item ? G.updateTodo(item, { title, due: v.due, notes: v.notes }) : G.addTodo({ title, due: v.due, notes: v.notes });
+      if (v.kind === 'todo') { const t = { title, due: v.due, notes: v.notes, tags: [...chosen] }; return item ? G.updateTodo(item, t) : G.addTodo(t); }
       const change = { title };
       // 沒動到時間就不送，免得改掉其他時區或秒數
       if (!item || Object.keys(before).some(k => v[k] !== before[k])) Object.assign(change, toGoogleTimes(v));
       if (v.reminder !== 'keep') change.reminder = v.reminder === 'none' ? null : +v.reminder;
-      return item ? G.updateEvent(item, change) : G.addEvent({ ...change, repeat: v.repeat, notes: base.notes });
+      if (!item) return G.addEvent({ ...change, cal, repeat: v.repeat, notes: base.notes });
+      await G.updateEvent(item, change);
+      if (cal === item.cal || item.repeats) return;
+      try { await G.moveEvent(item, cal); }
+      catch (err) { if (err.message === 'LOGIN') throw err; refresh(); throw new Error('其他修改已儲存，但分類沒有換成功。' + err.message); }
     }, item ? '已儲存' : `已記下「${title}」`);
   };
   del.onclick = () => {
@@ -386,6 +427,63 @@ $('heard').lastElementChild.onclick = () => {
 for (const [label, pick] of [['今天', t => t], ['明天', t => addDays(t, 1)], ['下週一', t => addDays(t, 7 - (midnight(t).getDay() + 6) % 7)], ['沒有日期', () => '']]) {
   $('dueChips').append(h('button', { onclick: () => { f.due.value = pick(ymd(new Date())); manual = true; } }, label));
 }
+
+// ---- 管理標籤 ----
+const tagsBox = $('tags'), tagsError = tagsBox.querySelector('.error');
+function openTags() { tagsError.textContent = ''; showTags(); tagsBox.showModal(); $('tagsTitle').focus(); }
+function showTags() {
+  const colors = tagColors();
+  $('tagRows').replaceChildren(...tagNames().filter(t => t !== URGENT).map(t => h('div', { className: 'tagRow' },
+    h('input', { type: 'color', value: tagColor(t), ariaLabel: `「${t}」的顏色`, onchange: e => { saveColors({ ...colors, [t]: e.target.value }); render(); showChips(); showTags(); } }),
+    h('input', { value: t, maxLength: 30, ariaLabel: `「${t}」的名稱`, onchange: e => retag(t, e.target.value.trim().replace(/^[#＃]/, '')),
+      onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }),
+    h('button', { className: 'delete', ariaLabel: `刪除標籤「${t}」`, onclick: () => retag(t, null) }, '刪除'))));
+}
+const badName = name => (isTag(name) ? '' : '標籤名稱不能空白、不能全是數字，也不能有空格或 #。');
+// 改名（to 是新名稱）或刪除（to 是 null）。標籤寫在每一筆待辦裡，所以要一筆一筆改
+async function retag(from, to) {
+  if (to === from) return;
+  tagsError.textContent = to === null ? '' : badName(to);
+  if (tagsError.textContent) { showTags(); return; }
+  tagsBox.inert = true;
+  try {
+    const hits = (await G.getTodos()).filter(t => t.tags.includes(from)); // 重新讀，免得用舊備註蓋掉別台剛改的內容
+    const what = to === null ? `刪除標籤「${from}」？` : tagNames().includes(to) ? `已經有「${to}」了，要把「${from}」併進去嗎？` : `把「${from}」改名成「${to}」？`;
+    if (confirm(what + (hits.length ? `會改到 ${hits.length} 件待辦的標籤，待辦本身不會刪除。` : '目前沒有待辦用到它。'))) {
+      const left = [];
+      let why = '';
+      for (const t of hits) {
+        try { await G.updateTodo(t, { tags: [...new Set(t.tags.flatMap(x => (x !== from ? [x] : to === null ? [] : [to])))] }); }
+        catch (err) { left.push(t.title); why = err.message; }
+      }
+      const colors = tagColors(), old = tagColor(from);
+      if (to !== null && to !== URGENT && !tagNames().includes(to)) colors[to] = old;
+      if (!left.length) delete colors[from];
+      saveColors(colors);
+      if (left.length) tagsError.textContent = `有 ${left.length} 件沒改到：${left.join('、')}。${why === 'LOGIN' ? 'Google 登入已過期，請重新登入後再試一次。' : why + ' 可以再試一次。'}`;
+      else {
+        if (chosen.delete(from) && to) chosen.add(to);
+        if (tagFilter === from) tagFilter = to || '';
+      }
+      latest++;
+      await refresh();
+      render();
+      showChips();
+    }
+  } catch (err) { tagsError.textContent = err.message === 'LOGIN' ? 'Google 登入已過期，請重新登入後再試一次。' : err.message; }
+  tagsBox.inert = false;
+  showTags();
+}
+$('addTag').onclick = () => {
+  const box = tagsBox.querySelector('[name=add]'), name = box.value.trim().replace(/^[#＃]/, '');
+  tagsError.textContent = badName(name) || (tagNames().includes(name) ? `已經有「${name}」了。` : '');
+  if (tagsError.textContent) return;
+  saveColors({ ...tagColors(), [name]: tagColor(name) });
+  if (sheet.open) chosen.add(name);
+  box.value = '';
+  showTags(); showChips(); render();
+};
+tagsBox.querySelector('form').onsubmit = e => { e.preventDefault(); $('addTag').click(); };
 
 // ---- 設定 ----
 let installer;
@@ -509,10 +607,10 @@ $('quick').onsubmit = async e => {
   const box = e.target.elements.text, text = box.value.trim(), p = parseQuick(text, new Date());
   if (!text || box.readOnly) return;
   if (p.time || p.repeat) { box.value = ''; openSheet({ title: text }); return; } // 有時間的是行程，讓使用者先確認
-  const title = p.title && p.date ? p.title : text;
+  const heard = p.title && (p.date || p.tags.length), title = heard ? p.title : text;
   box.readOnly = true;
   try {
-    await save(() => G.addTodo({ title, due: p.date, notes: '' }));
+    await save(() => G.addTodo({ title, due: p.date, notes: '', tags: heard ? p.tags : [] }));
     box.value = '';
     toast(`已記下「${title}」` + (p.date ? `，${relDay(p.date, ymd(new Date()))}` : ''));
   } catch (err) { fail(err); }

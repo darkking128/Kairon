@@ -202,6 +202,21 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .segments label:has(:checked) { color: #fff; }
 .segments label:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.chips .link { align-self: center; margin-left: .4rem; }
+#tagBar { margin-bottom: 1.5rem; }
+.chip[aria-pressed=true] { background: var(--sel); border-color: var(--ring); font-weight: 600; }
+.chip.dot::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; border-radius: 50%; background: var(--c); }
+.field { margin-bottom: .1rem; }
+.field > b { display: block; margin-bottom: .35rem; font-size: .95rem; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .15rem; }
+.tags i { font-style: normal; font-size: .82rem; line-height: 1.5; padding: 0 .5rem; border-radius: 99px; color: var(--ink); background: color-mix(in srgb, var(--c) 28%, var(--card)); }
+.todo.urgent .done::before { border-color: var(--alert); }
+.todo.urgent .slide { box-shadow: inset 4px 0 var(--alert); }
+.tagRow, .newTag { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.tagRow input[type=color] { flex: none; width: 2.75rem; padding: .3rem; cursor: pointer; }
+.tagRow .delete { flex: none; margin: 0; }
+.newTag { margin: 1.1rem 0; }
+.newTag button { flex: none; }
 .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .75rem; }
 .pair.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hint { color: var(--soft); font-size: .92rem; margin-bottom: .9rem; }

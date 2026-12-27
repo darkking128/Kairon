@@ -83,6 +83,7 @@
 
     <section id="v-todos">
       <header><h1>待辦</h1></header>
+      <div id="tagBar" class="chips narrow" role="group" aria-label="只看這個標籤"></div>
       <div id="todos" class="narrow"></div>
     </section>
 
@@ -123,9 +124,11 @@
     <fieldset id="todoFields">
       <label>日期<input name="due" type="date"></label>
       <div class="chips" id="dueChips"></div>
+      <div class="field" role="group" aria-labelledby="tagLabel"><b id="tagLabel">標籤</b><div class="chips" id="tagChips"></div></div>
       <label>備註<textarea name="notes" rows="2" maxlength="8192"></textarea></label>
     </fieldset>
     <fieldset id="eventFields">
+      <div class="field" id="calField" role="group" aria-labelledby="calLabel"><b id="calLabel">分類</b><div class="chips" id="calChips"></div></div>
       <div class="pair"><label>開始<input name="startDate" type="date" required></label><label>時間<input name="startTime" type="time" aria-label="開始時間"></label></div>
       <div class="pair"><label>結束<input name="endDate" type="date" aria-label="結束日期"></label><label>時間<input name="endTime" type="time" aria-label="結束時間"></label></div>
       <p class="hint">時間都空白就是整天。只填開始時間，長度是一小時。</p>
@@ -138,6 +141,17 @@
     </fieldset>
     <p class="error" role="alert"></p>
     <div class="buttons"><button type="button" class="delete">刪除</button><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
+  </form>
+</dialog>
+
+<dialog id="tags" aria-labelledby="tagsTitle">
+  <form method="dialog">
+    <h2 id="tagsTitle" tabindex="-1">管理標籤</h2>
+    <p class="hint">刪除標籤不會刪掉待辦。「急件」固定保留。</p>
+    <div id="tagRows"></div>
+    <div class="newTag"><input name="add" aria-label="新標籤的名稱" placeholder="新標籤，例如：採買" maxlength="30" autocomplete="off"><button type="button" id="addTag">新增</button></div>
+    <p class="error" role="alert"></p>
+    <div class="buttons"><button type="button" class="cancel primary">完成</button></div>
   </form>
 </dialog>
 

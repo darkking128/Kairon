@@ -203,7 +203,8 @@ function branches(item) {
   const unread = f => f.unread > 0 || (children.get(f.path) || []).some(unread);
   const walk = (path, depth) => (children.get(path) || []).flatMap(f => {
     const n = item(f), box = el('div', { className: 'branch' },
-      children.has(f.path) ? foldButton(f.path, folderName(f), !!open[f.path]) : el('span', { className: 'fold' }), n);
+      children.has(f.path) ? foldButton(f.path, folderName(f), !!open[f.path]) : el('span', { className: 'fold' }), n,
+      iconButton('dots', `「${folderName(f)}」的選項`, e => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ clientX: r.left, clientY: r.bottom }, f); }));
     n.classList.toggle('unread', unread(f)); // 收合時，底下有未讀也看得出來
     box.style.setProperty('--depth', depth);
     return [box, ...(open[f.path] ? walk(f.path, depth + 1) : [])];
@@ -798,7 +799,8 @@ $('#search').onkeydown = e => {
 
 function onKey(e) {
   if (e.key === 'F5') { e.preventDefault(); refresh(); return; }
-  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')
+    || e.key === 'Enter' && e.target.closest?.('button')) return; // Enter 要能按按鈕
   const order = visibleThreads().map(t => t.key), i = order.indexOf(current);
   const step = d => { const k = order[i < 0 ? 0 : Math.min(order.length - 1, Math.max(0, i + d))]; if (k) openThread(k).catch(fail); };
   const sel = checked.size ? [...checked] : current ? [current] : [];
