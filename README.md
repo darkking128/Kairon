@@ -52,6 +52,8 @@ dotnet publish Kairon.csproj -c Release -o 程式
 
 ## 瀏覽器
 
+iPhone 目前建議用網頁版：<https://darkking128.github.io/Kairon/>，用 Safari 打開，按分享裡的「加入主畫面」。網頁版版號是 `v0.X.Xi`。主畫面小工具網頁做不到，可以裝 Google Tasks 和 Google 日曆的小工具，內容是同一份。
+
 把 `web\` 放到有 https 的網站空間，例如 GitHub Pages，再把「網頁應用程式」類型的用戶端 ID 填進 `web\config.js`，不要放用戶端密鑰。可以從瀏覽器加到手機主畫面，沒網路時會顯示上次同步的內容。
 
 沒有設定用戶端 ID 也可以按「不登入，先試用」。
