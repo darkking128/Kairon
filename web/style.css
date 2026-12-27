@@ -263,6 +263,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 
 @media (max-width: 59.99rem) { #notice:not([hidden]) ~ section header { padding-top: .75rem; } }
 @media (max-width: 23rem) { input[type=time]::-webkit-calendar-picker-indicator { display: none; } h1 { font-size: 1.55rem; } .pair input { padding-inline: .5rem; font-size: .95rem; } .bar button { padding-inline: .7rem; } }
+/* 窄手機（375 以下）：倒數放到標題下面，不然標題會被擠成一個字一行 */
+@media (max-width: 23.5rem) { .day .event { grid-template-columns: minmax(0, 1fr); } .day .event em { grid-area: auto; justify-self: start; } }
 
 /* ---- 動畫 ---- */
 .enter :is(.slot, .todo, #agenda > *) { animation: row .32s ease-out backwards; animation-delay: calc(min(sibling-index(), 12) * 24ms); }
