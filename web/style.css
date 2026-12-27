@@ -519,3 +519,5 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 }
 /* 手機的一週頁只剩齒輪，不要佔一大條 */
 @media (max-width: 59.99rem) { #v-today header { background: none; color: inherit; padding: env(safe-area-inset-top) var(--pad) 0; margin-bottom: 0; } }
+/* 手機先不放「交代」（要放回來：拿掉這段和 route() 的條件）。行事曆佔兩格，讓 ＋ 留在正中間 */
+@media (max-width: 59.99rem) { nav a[href="#butler"], #aiKeyRow { display: none; } nav a[href="#calendar"] { flex: 2; } }

@@ -83,7 +83,7 @@ if (!win && window.visualViewport) {
 const slide = (el, way, axis) => { if (way && !calm.matches) el.animate([{ opacity: 0, translate: axis === 'y' ? `0 ${way * 28}px` : `${way * 28}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); };
 function route() {
   if (location.hash === '#new') { history.replaceState(null, '', '#today'); openSheet(); }
-  const view = VIEWS.find(v => '#' + v === location.hash) || 'today';
+  const view = VIEWS.find(v => '#' + v === location.hash && (v !== 'butler' || wide.matches)) || 'today'; // 手機先不放「交代」
   const links = [...document.querySelectorAll('nav a')], at = v => links.findIndex(a => a.hash === '#' + v);
   const old = document.body.dataset.view, section = $('v-' + view);
   document.body.dataset.view = view;
@@ -888,7 +888,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.20i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.21i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));
