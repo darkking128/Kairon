@@ -3,6 +3,8 @@
 {
   const EN = typeof document !== 'undefined' && !/^zh/i.test(navigator.language);
   const DICT = {
+  "跨日": "Multi-day",
+  "請點結束的那一天": "pick the end day",
   "逾期": "Overdue",
   "一週內": "This week",
   "之後": "Later",

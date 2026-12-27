@@ -254,3 +254,14 @@ export function parseQuick(text, now) {
   out.title = out.title.replace(/\s+/g, ' ').replace(/^[\s，,、。的要]+|[\s，,、]+$/g, '');
   return out;
 }
+
+// 時間表點一下：第一下是開始，再點晚一點的是結束；其他情況重新選開始。跨日時結束可以比開始早
+export function pickSlot(startTime, endTime, t, multiDay) {
+  return startTime && !endTime && (multiDay || t > startTime) ? { startTime, endTime: t } : { startTime: t, endTime: '' };
+}
+// 月曆點一天。choosingEnd 時選的是結束日；否則搬開始日，原本跨幾天就維持幾天
+export function pickDay(startDate, endDate, day, choosingEnd) {
+  if (choosingEnd && day >= startDate) return { startDate, endDate: day };
+  const span = endDate && startDate ? Math.round((midnight(endDate) - midnight(startDate)) / 86400000) : 0;
+  return { startDate: day, endDate: endDate && addDays(day, span) };
+}

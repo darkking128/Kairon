@@ -176,3 +176,14 @@ test('每一句 L(…) 在英文表裡都有，佔位數字也對得上', () => 
   }
   assert.deepEqual(missing, []);
 });
+
+test('時間表和月曆的點選', () => {
+  assert.deepEqual(L.pickSlot('', '', '18:30'), { startTime: '18:30', endTime: '' });
+  assert.deepEqual(L.pickSlot('18:30', '', '20:00'), { startTime: '18:30', endTime: '20:00' });
+  assert.deepEqual(L.pickSlot('18:30', '', '17:00'), { startTime: '17:00', endTime: '' });
+  assert.deepEqual(L.pickSlot('18:30', '20:00', '21:00'), { startTime: '21:00', endTime: '' });
+  assert.deepEqual(L.pickSlot('18:30', '', '09:00', true), { startTime: '18:30', endTime: '09:00' });
+  assert.deepEqual(L.pickDay('2026-12-30', '2027-01-01', '2027-01-10'), { startDate: '2027-01-10', endDate: '2027-01-12' });
+  assert.deepEqual(L.pickDay('2026-12-30', '', '2027-01-02', true), { startDate: '2026-12-30', endDate: '2027-01-02' });
+  assert.deepEqual(L.pickDay('2026-12-30', '', '2026-12-01', true), { startDate: '2026-12-01', endDate: '' });
+});

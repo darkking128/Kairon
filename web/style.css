@@ -438,3 +438,46 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 }
 @media (max-width: 40rem) { .row:has(.segments) { flex-wrap: wrap; } .row > .segments { flex: 1 0 100%; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; } }
+
+/* 行程的月曆＋時間表只給電腦；手機用原生的日期時間選擇器 */
+#when, #picked, .ends .pc { display: none; }
+@media (min-width: 60rem) {
+  #when { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: 1.1rem; }
+  #picked { display: block; margin: 0 0 .6rem; color: var(--accent); font-weight: 600; }
+  .ends .pc { display: inline; }
+  .ends .ph, .ends .dateField, #eventFields > .hint { display: none; }
+  .ends { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .ends .pair { display: block; }
+  .ends label, .often label { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem; white-space: nowrap; }
+  .ends input, .often select { min-height: 2.25rem; padding-block: .2rem; min-width: 0; }
+  .ends input::-webkit-calendar-picker-indicator { display: none; }
+  .month { display: flex; align-items: center; gap: .25rem; }
+  .month b { margin-right: auto; }
+  .month button { width: 2rem; min-height: 2rem; border: 0; }
+  #pickDays { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; text-align: center; }
+  #pickDays span { color: var(--soft); font-size: .85rem; }
+  #pickDays button, #slots button { min-height: 0; border-color: transparent; background: none; }
+  #pickDays button { width: 2rem; height: 2rem; padding: 0; }
+  #pickDays .other { color: var(--soft); opacity: .6; }
+  #pickDays .today { border-color: var(--accent); }
+  #pickDays .range { background: var(--sel); }
+  #when [aria-pressed=true]:not(.chip) { background: var(--strong); color: #fff; opacity: 1; }
+  #when .chips { margin: .4rem 0 .5rem; }
+  #when .chip { min-height: 2.25rem; padding-block: .2rem; }
+  .slotBox { position: relative; border-left: 1px solid var(--line); }
+  #slots { position: absolute; inset: 0 0 0 .6rem; overflow-y: auto; scrollbar-width: thin; }
+  #slots button { display: flex; justify-content: space-between; width: 100%; padding: .3rem .6rem; border-radius: 8px; }
+  #slots .mid { background: var(--sel); }
+  #sheet:has([name=kind][value=event]:checked) { width: 37rem; max-height: 96dvh; padding-block: 1.1rem; }
+  #sheet:has([name=kind][value=event]:checked) :is(h2) { font-size: 1.25rem; margin: 0 0 .5rem; }
+  #sheet:has([name=kind][value=event]:checked) :is(.segments, .title, #calField .chips, .field) { margin-bottom: .6rem; }
+  #sheet:has([name=kind][value=event]:checked) .buttons { bottom: -1.1rem; margin-bottom: -1.1rem; padding-block: .4rem 1.1rem; }
+  #sheet #heard:has(> span:empty) { display: none; }
+}
+/* 矮視窗：拿掉大標題、月曆收緊，整張表單不用捲 */
+@media (min-width: 60rem) and (max-height: 52rem) {
+  #sheet:has([name=kind][value=event]:checked) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #pickDays button { height: 1.7rem; }
+  #sheet:has([name=kind][value=event]:checked) :is(.segments, .title, #calField .chips, .field) { margin-bottom: .4rem; }
+  .ends label, .often label { margin-bottom: .4rem; }
+}

@@ -2,7 +2,7 @@ import './i18n.js';
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
-import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT } from './logic.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT, pickSlot, pickDay } from './logic.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -433,6 +433,56 @@ function showChips() {
 // 行程沒有標籤：和日曆同名的當成分類，其餘留在標題，不要弄丟
 const leftover = () => heard.tags.filter(t => !writable().some(c => calName(c) === t)).map(t => ' #' + t).join('');
 
+// 電腦版的月曆＋時間表。值仍然放在原本的日期、時間欄位裡，這裡只是另一種填法（手機用原生選擇器）
+let pickedMonth = '', paintedFor = '', choosingEnd = false;
+function paintWhen() {
+  if (!wide.matches || f.kind.value !== 'event') return;
+  const start = f.startDate.value || ymd(new Date()), end = f.endDate.value || start, from = f.startTime.value;
+  const until = f.endTime.value || (from && hm(new Date(+new Date(`${start}T${from}`) + 3600000)));
+  const fresh = paintedFor !== start + from;
+  if (paintedFor.slice(0, 10) !== start) pickedMonth = start;
+  paintedFor = start + from;
+  const focused = document.activeElement?.dataset.k;
+  $('pickMonth').textContent = midnight(pickedMonth).toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
+  $('pickDays').replaceChildren(...WEEK.map(d => h('span', {}, d)), ...monthGrid(pickedMonth).map(day => h('button', {
+    className: [day.slice(0, 7) !== pickedMonth.slice(0, 7) && 'other', day === ymd(new Date()) && 'today', day > start && day <= end && 'range'].filter(Boolean).join(' '),
+    ariaPressed: String(day === start || day === end), ariaLabel: fullDate(day), data: { k: day },
+    onclick: () => { const v = pickDay(start, f.endDate.value, day, choosingEnd); choosingEnd = false; setWhen(v); },
+  }, String(+day.slice(8)))));
+  const times = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+  for (const t of [from, f.endTime.value]) if (t && !times.includes(t)) times.push(t); // 不是整點半點的也要看得到
+  $('slots').replaceChildren(...times.sort().map(t => h('button', {
+    className: from && end === start && t > from && t < until ? 'mid' : '',
+    ariaPressed: String(t === from || t === f.endTime.value), data: { k: t },
+    onclick: () => setWhen(pickSlot(from, f.endTime.value, t, end !== start)),
+  }, t, t === from ? h('small', {}, L('開始')) : t === f.endTime.value && h('small', {}, L('結束')))));
+  if (fresh) { // 開表單或時間從別處改了才捲，自己點的時候清單不亂跳
+    const at = $('slots').querySelector(`[data-k="${from || '09:00'}"]`), list = $('slots');
+    if (at && (at.offsetTop < list.scrollTop || at.offsetTop > list.scrollTop + list.clientHeight - at.offsetHeight)) list.scrollTop = at.offsetTop - at.offsetHeight * 2;
+  }
+  $('allDay').ariaPressed = String(!from && !f.endTime.value);
+  $('multiDay').ariaPressed = String(choosingEnd || end !== start);
+  $('picked').textContent = `${fullDate(start)}${end !== start ? ` – ${fullDate(end)}` : ''}${L('，')}${choosingEnd ? L('請點結束的那一天') : from ? `${from} – ${until}` : L('整天')}`;
+  if (focused) $('when').querySelector(`[data-k="${focused}"]`)?.focus({ preventScroll: true });
+}
+function setWhen(values) {
+  for (const k in values) f[k].value = values[k];
+  manual = true;
+  showKind();
+}
+$('allDay').onclick = () => setWhen(f.startTime.value || f.endTime.value ? { startTime: '', endTime: '' } : { startTime: '09:00' });
+$('multiDay').onclick = () => {
+  const multi = f.endDate.value && f.endDate.value !== f.startDate.value;
+  choosingEnd = !multi && !choosingEnd;
+  setWhen(multi ? { endDate: editing ? f.startDate.value : '' } : {});
+};
+for (const [id, n] of [['pickPrev', -1], ['pickNext', 1]]) $(id).onclick = () => {
+  const d = midnight(pickedMonth.slice(0, 8) + '01');
+  d.setMonth(d.getMonth() + n);
+  pickedMonth = ymd(d);
+  paintWhen();
+};
+
 function showKind() {
   const event = f.kind.value === 'event';
   $('todoFields').hidden = $('todoFields').disabled = event;
@@ -442,6 +492,7 @@ function showKind() {
   $('heard').lastElementChild.hidden = !heard || lost;
   $('heard').firstElementChild.textContent = !heard ? '' : lost ? L('待辦只記日期。要準時提醒，請選行程。')
     : L`會記成「${heard.title}${event ? leftover() : ''}」` + (heard.date ? `${L('，')}${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
+  paintWhen();
 }
 function listen() {
   if (editing) return;
@@ -486,6 +537,7 @@ function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {
   $('sheetTitle').textContent = item ? (event ? L('修改行程') : L('修改待辦')) : L('要記下什麼？');
   if (event) for (const k in before) f[k].value = before[k];
   else if (item) { f.due.value = item.due; f.notes.value = item.notes; }
+  paintedFor = ''; choosingEnd = false;
   if (item) { showKind(); showChips(); } else listen();
 
   const error = form.querySelector('.error'), del = form.querySelector('.delete');
@@ -783,7 +835,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.14i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.15i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));
