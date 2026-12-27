@@ -44,22 +44,25 @@ const root = document.documentElement;
 root.dataset.nav = localStorage.getItem('nav') || 'top';
 const setTheme = t => { root.style.colorScheme = t === 'auto' ? '' : t; };
 if (!win) setTheme(localStorage.getItem('theme') || 'auto');
-// iPhone 的鍵盤蓋在網頁上面。量出看得到的範圍，讓表單剛好放在鍵盤上方
+// iPhone 的鍵盤蓋在網頁上面，而且鍵盤高度要等動畫跑完才量得到。所以一點到打字的欄位就把表單靠上放，不靠量鍵盤
 if (!win && window.visualViewport) {
-  const vv = window.visualViewport;
-  let full = 0, width = 0; // 加到主畫面的版本，鍵盤打開時 innerHeight 也會跟著變小，所以要自己記住沒有鍵盤時的高度
+  const vv = window.visualViewport, touch = matchMedia('(pointer: coarse)');
   const fit = () => {
-    if (vv.width !== width) { width = vv.width; full = 0; } // 轉方向就重量
-    full = Math.max(full, vv.height);
     root.style.setProperty('--vvt', vv.offsetTop + 'px');
     root.style.setProperty('--vvh', vv.height + 'px');
-    root.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
-    const open = full - vv.height > 150; // 網址列收合只差幾十點，不算鍵盤
-    root.classList.toggle('kb', open);
-    if (open) document.activeElement?.closest('dialog') && document.activeElement.scrollIntoView({ block: 'nearest' });
   };
   vv.onresize = vv.onscroll = fit;
   fit();
+  const typing = () => {
+    const el = document.activeElement, text = !!el?.matches('dialog[open] :is(input:not([type]), input[type=text], input[type=password], textarea)');
+    // 焦點移到表單裡的按鈕、選項時不動：點下去的當下移動表單，那一下會落空
+    if (!text && el?.closest('dialog[open]')) return;
+    root.classList.toggle('kb', text && touch.matches);
+    fit();
+  };
+  addEventListener('focusin', typing);
+  addEventListener('focusout', () => setTimeout(typing, 300)); // 收起鍵盤或換欄位：等點擊處理完再判斷
+  addEventListener('close', () => root.classList.remove('kb'), true); // 表單關掉
   // 表單開著時把後面的頁面釘住，不然手指一滑畫面就跟著跳
   let heldAt = null;
   new MutationObserver(() => {
@@ -835,7 +838,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.15i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.16i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

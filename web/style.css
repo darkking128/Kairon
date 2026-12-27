@@ -291,7 +291,7 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   /* iOS 的日期欄有自己的最小寬度，會超出表單 */
   input:is([type=date], [type=time]) { display: block; min-width: 0; appearance: none; -webkit-appearance: none; }
   /* 鍵盤打開時：表單整個留在鍵盤上方，間距收緊，按鈕一直看得到 */
-  .kb dialog { top: var(--vvt); bottom: var(--kb); max-height: calc(var(--vvh) - env(safe-area-inset-top) - .5rem); padding-top: .75rem; padding-bottom: .5rem; scroll-padding-bottom: 4.5rem; overscroll-behavior: contain; }
+  .kb dialog { top: var(--vvt); bottom: auto; margin-block: env(safe-area-inset-top) auto; border-radius: 0 0 22px 22px; max-height: calc(var(--vvh) - env(safe-area-inset-top) - .5rem); transition: none; padding-top: .75rem; padding-bottom: .5rem; scroll-padding-bottom: 4.5rem; overscroll-behavior: contain; }
   /* 待辦表單要一次看得完：拿掉大標題，欄位名稱和欄位排同一行 */
   .kb dialog h2, .kb dialog .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .kb dialog :is(label, .field, .segments, .chips) { margin-block: 0 .45rem; }
@@ -312,6 +312,7 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   .kb #eventFields .field > .chips { flex-wrap: nowrap; overflow-x: auto; }
   .kb #eventFields .field > .chips > * { flex: none; }
   .kb .pair { gap: .5rem; }
+  .kb dialog .title { margin-bottom: .6rem; }
   .kb .buttons { bottom: -.5rem; margin: .25rem 0 -.5rem; padding: .5rem 0; }
 }
 @media (max-width: 23rem) { input[type=time]::-webkit-calendar-picker-indicator { display: none; } h1 { font-size: 1.55rem; } .pair input { padding-inline: .5rem; font-size: .95rem; } .bar button { padding-inline: .7rem; } }
