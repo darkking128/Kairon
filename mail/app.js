@@ -770,14 +770,11 @@ addform.onsubmit = async e => {
 
 $('#settings').onclick = () => {
   if (!account) return showSetup();
-  $('#theme').value = state.theme;
-  $('#totray').checked = state.closeToTray;
   $('#signature').value = state.accounts.find(a => a.id === account).signature;
   $('#prefs').showModal();
 };
 $('#saveprefs').onclick = async () => {
-  await call('signature', { account, signature: $('#signature').value });
-  applyState(await call('prefs', { theme: $('#theme').value, closeToTray: $('#totray').checked }));
+  applyState(await call('signature', { account, signature: $('#signature').value }));
 };
 $('#addmore').onclick = () => { $('#prefs').close(); showSetup(); };
 $('#remove').onclick = async () => {

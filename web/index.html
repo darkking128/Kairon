@@ -52,13 +52,13 @@
 <div id="app" hidden>
   <nav aria-label="主選單">
     <div class="brand"><img src="icon-192.png" alt="" width="36" height="36">Kairon</div>
-    <a href="#today"><svg><use href="#i-today"/></svg>一週</a>
-    <a href="#todos"><svg><use href="#i-todos"/></svg>待辦</a>
-    <button type="button" id="add"><svg><use href="#i-plus"/></svg><span>新增</span></button>
-    <a href="#calendar"><svg><use href="#i-calendar"/></svg>行事曆</a>
-    <a href="#mail" hidden><svg><use href="#i-mail"/></svg>信件<span id="unread"></span></a>
-    <a href="#butler"><svg><use href="#i-butler"/></svg>交代</a>
-    <button type="button" class="gear"><svg><use href="#i-gear"/></svg>設定</button>
+    <a href="#today"><svg><use href="#i-today"/></svg><span class="t">一週</span></a>
+    <a href="#todos"><svg><use href="#i-todos"/></svg><span class="t">待辦</span></a>
+    <button type="button" id="add"><svg><use href="#i-plus"/></svg><span class="t">新增</span></button>
+    <a href="#calendar"><svg><use href="#i-calendar"/></svg><span class="t">行事曆</span></a>
+    <a href="#mail" hidden><svg><use href="#i-mail"/></svg><span class="t">信件</span><span id="unread"></span></a>
+    <a href="#butler"><svg><use href="#i-butler"/></svg><span class="t">交代</span></a>
+    <a href="#settings" class="gear"><svg><use href="#i-gear"/></svg><span class="t">設定</span></a>
   </nav>
 
   <main>
@@ -106,6 +106,34 @@
         <button class="primary icon" aria-label="送出"><svg><use href="#i-send"/></svg></button>
       </form>
     </section>
+    <section id="v-settings">
+      <header><h1>設定</h1></header>
+      <div class="narrow">
+        <h2>外觀</h2>
+        <div class="row"><div><b id="themeLabel">明暗</b></div>
+          <div class="segments three" id="theme" role="radiogroup" aria-labelledby="themeLabel">
+            <label><input type="radio" name="theme" value="auto">跟隨系統</label><label><input type="radio" name="theme" value="light">淺色</label><label><input type="radio" name="theme" value="dark">深色</label>
+          </div></div>
+        <div class="row" id="navRow"><div><b id="navLabel">選單位置</b></div>
+          <div class="picks" role="radiogroup" aria-labelledby="navLabel">
+            <label><input type="radio" name="nav" value="top"><svg viewBox="0 0 96 60"><path class="bar" d="M0 0h96v13H0z"/><path d="M7 6.500h9M24 6.500h9M38 6.500h9M52 6.500h9"/><path class="body" d="M10 25h46M10 36h46M10 47h46M68 25h18v22H68z"/></svg>上方橫列</label>
+            <label><input type="radio" name="nav" value="side"><svg viewBox="0 0 96 60"><path class="bar" d="M0 0h15v60H0z"/><path d="M5.500 9h4M5.500 20h4M5.500 30h4M5.500 40h4"/><path class="body" d="M25 14h36M25 26h36M25 38h36M71 14h16v24H71z"/></svg>左側圖示</label>
+          </div></div>
+        <h2>帳號</h2>
+        <div class="row"><div><b>Google</b><p class="hint" id="who"></p></div><button type="button" id="account"></button></div>
+        <div class="row" id="mailRow"><div><b>信件</b><p class="hint">簽名檔、新增或移除信箱。</p></div><button type="button" id="mailPrefs">信件設定</button></div>
+        <h2>待辦</h2>
+        <div class="row"><div><b>標籤</b><p class="hint">新增、改名、換顏色或刪除。</p></div><button type="button" id="editTags">管理標籤</button></div>
+        <h2>這台裝置</h2>
+        <div class="row"><div><b>行程提醒</b><p class="hint">開著 Kairon 時跳通知。手機由 Google 日曆 App 提醒，關著 Kairon 也會響。</p></div><button type="button" id="notify"></button></div>
+        <label class="row" id="trayRow"><div><b>關閉視窗後繼續執行</b><p class="hint">縮到系統匣，照樣收信和提醒行程。</p></div><input type="checkbox" id="tray" class="switch" role="switch"></label>
+        <div class="row" id="installRow" hidden><div><b>安裝到這台裝置</b><p class="hint">像一般 App 一樣從桌面打開。</p></div><button type="button" id="install">安裝</button></div>
+        <form id="aiKeyRow"><label>Claude API 金鑰<input name="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+          <p class="hint">用來跟 Kairon 對話。金鑰只存在這台裝置；對話時，相關的待辦和行程會傳給 Claude，費用算在你的 Claude Console 帳戶。</p>
+          <button class="primary">儲存金鑰</button></form>
+        <p id="version"></p>
+      </div>
+    </section>
     <section id="v-mail"><iframe id="mail" title="信件"></iframe></section>
   </main>
 </div>
@@ -152,18 +180,6 @@
     <div class="newTag"><input name="add" aria-label="新標籤的名稱" placeholder="新標籤，例如：採買" maxlength="30" autocomplete="off"><button type="button" id="addTag">新增</button></div>
     <p class="error" role="alert"></p>
     <div class="buttons"><button type="button" class="cancel primary">完成</button></div>
-  </form>
-</dialog>
-
-<dialog id="settings" aria-labelledby="setTitle">
-  <form method="dialog">
-    <h2 id="setTitle">設定</h2>
-    <div class="row"><div><b>帳號</b><p class="hint" id="who"></p></div><button type="button" id="account"></button></div>
-    <div class="row"><div><b>電腦提醒</b><p class="hint">開著 Kairon 時跳通知。手機由 Google 日曆 App 提醒，關著 Kairon 也會響。</p></div><button type="button" id="notify"></button></div>
-    <div class="row" id="installRow" hidden><div><b>安裝到這台裝置</b><p class="hint">像一般 App 一樣從桌面打開。</p></div><button type="button" id="install">安裝</button></div>
-    <div id="aiKeyRow"><label>Claude API 金鑰<input name="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
-    <p class="hint">用來跟 Kairon 對話。金鑰只存在這台裝置；對話時，相關的待辦和行程會傳給 Claude，費用算在你的 Claude Console 帳戶。</p></div>
-    <div class="buttons"><small id="version"></small><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
   </form>
 </dialog>
 </body>

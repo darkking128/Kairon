@@ -25,10 +25,15 @@ let latest = 0;            // 只採用最後一次同步的結果
 let chat = JSON.parse(sessionStorage.getItem('chat') || '{"log":[],"messages":[]}');
 
 // ---- 畫面 ----
-const VIEWS = ['today', 'todos', 'calendar', 'butler', ...(win ? ['mail'] : [])];
+const VIEWS = ['today', 'todos', 'calendar', 'butler', 'settings', ...(win ? ['mail'] : [])];
 const scroller = win ? document.body : document.scrollingElement; // 電腦版上面有視窗列，由 body 捲動
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wide = matchMedia('(min-width: 60rem)');
+// 電腦上的選單位置和明暗。明暗在電腦版由主程式記住，信件頁也用同一個
+const root = document.documentElement;
+root.dataset.nav = localStorage.getItem('nav') || 'top';
+const setTheme = t => { root.style.colorScheme = t === 'auto' ? '' : t; };
+if (!win) setTheme(localStorage.getItem('theme') || 'auto');
 // 從哪個方向來就往哪個方向滑進去
 const slide = (el, way, axis) => { if (way && !calm.matches) el.animate([{ opacity: 0, translate: axis === 'y' ? `0 ${way * 28}px` : `${way * 28}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); };
 function route() {
@@ -38,13 +43,14 @@ function route() {
   const old = document.body.dataset.view, section = $('v-' + view);
   document.body.dataset.view = view;
   if (old && old !== view) {
-    slide(section, Math.sign(at(view) - at(old)), wide.matches ? 'y' : 'x');
+    slide(section, Math.sign(at(view) - at(old)), wide.matches && root.dataset.nav === 'side' ? 'y' : 'x');
     section.classList.add('enter'); // 清單一列一列出現；用完就拿掉，免得每次重畫都再播一次
     setTimeout(() => section.classList.remove('enter'), 700);
   }
   links.forEach(a => {
     if (a.hash === '#' + view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  if (view === 'settings') showSettings();
   scroller.scrollTo(0, view === 'butler' ? scroller.scrollHeight : 0);
 }
 
@@ -488,9 +494,13 @@ tagsBox.querySelector('form').onsubmit = e => { e.preventDefault(); $('addTag').
 // ---- 設定 ----
 let installer;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
-function openSettings() {
-  const box = $('settings');
-  box.querySelector('form').elements.aiKey.value = localStorage.getItem('aiKey') || '';
+const openSettings = () => { location.hash = '#settings'; };
+const choose = (name, value) => { document.querySelector(`#v-settings [name=${name}][value=${value}]`).checked = true; };
+function showSettings() {
+  choose('nav', root.dataset.nav);
+  choose('theme', root.style.colorScheme || 'auto');
+  if (win) host('state').then(s => { $('tray').checked = s.closeToTray; }, fail);
+  $('aiKeyRow').elements.aiKey.value = localStorage.getItem('aiKey') || '';
   $('notify').closest('.row').hidden = host && !win; // iPhone 由 Google 日曆 App 提醒
   const state = win ? 'granted' : 'Notification' in window ? Notification.permission : 'denied';
   $('notify').disabled = state !== 'default';
@@ -500,18 +510,31 @@ function openSettings() {
   $('who').textContent = none ? '還沒登入 Google，待辦和行事曆需要登入。' : !demo ? localStorage.getItem('account') || 'Google 帳號' : G.canLogin ? '試用中。登入後，試用的內容不會帶過去。' : '試用中。要同步到其他裝置，請先照 README 申請 Google 用戶端 ID。';
   $('account').textContent = none ? '登入 Google' : demo ? (G.canLogin ? '登入 Google' : '結束試用') : '登出';
   $('account').onclick = async () => {
-    if (none || demo && G.canLogin) { box.close(); signIn(); return; }
+    if (none || demo && G.canLogin) { location.hash = '#today'; signIn(); return; }
     if (confirm(demo ? '試用的內容會被清除，確定嗎？' : '確定要登出嗎？這台裝置的資料會清除，Google 上的不受影響。' + (win ? '信件帳號也會保留。' : ''))) { await G.logout(); location.replace(location.pathname); }
   };
-  box.showModal();
 }
-$('settings').querySelector('form').onsubmit = e => {
+$('mailRow').hidden = $('trayRow').hidden = !win;
+document.querySelectorAll('#v-settings [name=nav]').forEach(r => { r.onchange = () => { localStorage.setItem('nav', root.dataset.nav = r.value); }; });
+async function savePrefs() {
+  const theme = document.querySelector('#v-settings [name=theme]:checked').value;
+  setTheme(theme);
+  if (!win) { localStorage.setItem('theme', theme); return; }
+  try { $('mail').contentWindow.applyState?.(await host('prefs', { theme, closeToTray: $('tray').checked })); } catch (err) { fail(err); }
+}
+document.querySelectorAll('#v-settings [name=theme]').forEach(r => { r.onchange = savePrefs; });
+$('tray').onchange = savePrefs;
+$('editTags').onclick = () => openTags();
+$('mailPrefs').onclick = () => { location.hash = '#mail'; $('mail').contentDocument.getElementById('settings').click(); };
+$('aiKeyRow').onsubmit = e => {
+  e.preventDefault();
   const key = e.target.elements.aiKey.value.trim();
   if (key) localStorage.setItem('aiKey', key); else localStorage.removeItem('aiKey');
   renderChat();
+  toast(key ? '金鑰已儲存' : '金鑰已移除');
 };
-$('notify').onclick = async () => { await Notification.requestPermission(); $('settings').close(); openSettings(); };
-$('install').onclick = () => { installer.prompt(); installer = null; $('settings').close(); };
+$('notify').onclick = async () => { await Notification.requestPermission(); showSettings(); };
+$('install').onclick = () => { installer.prompt(); installer = null; showSettings(); };
 document.querySelectorAll('dialog').forEach(d => {
   d.querySelector('.cancel').onclick = () => d.close();
 });
@@ -616,7 +639,7 @@ $('quick').onsubmit = async e => {
   } catch (err) { fail(err); }
   box.readOnly = false;
 };
-document.querySelectorAll('.gear').forEach(b => { b.onclick = openSettings; });
+document.querySelector('#v-today .gear').onclick = openSettings;
 $('addOnDay').onclick = () => openSheet({ kind: 'event', day: selected });
 $('prev').onclick = () => month(-1);
 $('nextMonth').onclick = () => month(1);
@@ -658,7 +681,7 @@ function start() {
 
 // ---- 電腦版自己畫的視窗列 ----
 if (win) {
-  const bar = $('winbar'), root = document.documentElement;
+  const bar = $('winbar');
   root.classList.add('win');
   bar.hidden = false;
   bar.onclick = e => { const b = e.target.closest('button'); if (b) host('window', { action: b.dataset.w }); };
