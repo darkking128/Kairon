@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- 信件 iframe 會繼承這份 CSP：不准任何外部腳本和請求 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https: http:; frame-src 'self'">
+<title>信件</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <div class="account"><span id="myavatar" class="avatar small"></span><select id="account" aria-label="帳號"></select></div>
+  <button id="compose" class="primary"></button>
+  <nav id="folders" aria-label="資料夾與標籤"></nav>
+  <button id="settings" class="navitem"></button>
+</aside>
+<section id="listpane">
+  <div class="searchbox"><span data-icon="search"></span><input id="search" type="search" placeholder="搜尋信件" title="可用 from: to: subject: is:unread has:attachment" aria-label="搜尋"></div>
+  <div id="tabs" role="tablist" hidden></div>
+  <div id="bulk" hidden></div>
+  <div id="list" role="listbox" aria-label="信件"></div>
+  <div id="status" role="status"></div>
+</section>
+<main id="view"></main>
+
+<div id="menu" role="menu" hidden></div>
+
+<dialog id="composer">
+  <form method="dialog">
+    <label>收件人<input name="to" list="contacts" autocomplete="off"></label>
+    <label>副本<input name="cc" list="contacts" autocomplete="off"></label>
+    <label>密件<input name="bcc" list="contacts" autocomplete="off"></label>
+    <label>主旨<input name="subject" autocomplete="off"></label>
+    <div class="tools">
+      <button type="button" data-cmd="bold" aria-label="粗體"><b>B</b></button>
+      <button type="button" data-cmd="italic" aria-label="斜體"><i>I</i></button>
+      <button type="button" data-cmd="insertUnorderedList">• 清單</button>
+      <button type="button" id="attach"></button>
+    </div>
+    <div id="editor" contenteditable="true" aria-label="內文"></div>
+    <div id="files"></div>
+    <footer>
+      <button type="button" id="send" class="primary">寄出 (Ctrl+Enter)</button>
+      <button type="button" id="close">存草稿並關閉</button>
+      <button type="button" id="discard">捨棄</button>
+    </footer>
+  </form>
+</dialog>
+<datalist id="contacts"></datalist>
+
+<dialog id="setup">
+  <form method="dialog" id="addform">
+    <h2>新增帳號</h2>
+    <label>服務<select name="preset">
+      <option value="gmail">Gmail</option>
+      <option value="icloud">iCloud</option>
+      <option value="yahoo">Yahoo</option>
+      <option value="other">其他（自己填）</option>
+    </select></label>
+    <label>顯示名稱<input name="name"></label>
+    <label>Email<input name="email" type="email" required></label>
+    <label>應用程式密碼<input name="password" type="password" required></label>
+    <p class="hint" id="hint"></p>
+    <div id="servers">
+      <label>IMAP 伺服器<input name="imapHost"></label><label>埠<input name="imapPort" type="number"></label>
+      <label>SMTP 伺服器<input name="smtpHost"></label><label>埠<input name="smtpPort" type="number"></label>
+      <label>登入帳號（留空同 Email）<input name="user"></label>
+    </div>
+    <p class="error" id="adderror"></p>
+    <footer><button class="primary" id="addbtn">登入</button><button type="button" id="addcancel">取消</button></footer>
+  </form>
+</dialog>
+
+<dialog id="prefs">
+  <form method="dialog">
+    <h2>信件設定</h2>
+    <label>外觀<select id="theme"><option value="auto">跟隨系統</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
+    <label class="check"><input type="checkbox" id="totray"> 按關閉時縮到系統匣，繼續收信通知</label>
+    <label>這個帳號的簽名檔<textarea id="signature" rows="3"></textarea></label>
+    <footer>
+      <button class="primary" id="saveprefs">儲存</button>
+      <button type="button" id="addmore">新增帳號</button>
+      <button type="button" id="remove">移除這個帳號</button>
+    </footer>
+    <p class="hint">快捷鍵：j/k 下一封/上一封、c 寫信、r 回覆、a 全部回覆、f 轉寄、e 封存、# 刪除、s 星號、u 未讀、l 標籤、b 稍後提醒、t 記成待辦、x 勾選、/ 搜尋、F5 重新整理</p>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog">
+    <label id="asklabel">名稱<input id="askinput" autocomplete="off" maxlength="200"></label>
+    <footer><button class="primary" value="ok">確定</button><button value="">取消</button></footer>
+  </form>
+</dialog>
+
+<div id="toast" role="alert" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://tasks.googleapis.com https://www.googleapis.com https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Kairon</title>
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="kai.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></symbol>
+  <symbol id="i-todos" viewBox="0 0 24 24"><circle cx="5.5" cy="6.5" r="2.5"/><circle cx="5.5" cy="17.5" r="2.5"/><path d="M11.5 6.5H21M11.5 17.5H21"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></symbol>
+  <symbol id="i-butler" viewBox="0 0 24 24"><path d="M9.8 10.4 4.2 7.2c-1-.5-1.7 0-1.7 1v7.6c0 1 .7 1.500 1.700 1l5.600-3.200M14.200 10.400l5.600-3.200c1-.5 1.700 0 1.700 1v7.600c0 1-.7 1.500-1.700 1l-5.600-3.200"/><rect x="9.6" y="9.300" width="4.800" height="5.400" rx="1.400"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14.500 5.500-6.500 6.500 6.500 6.500"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.500 5.500 6.500 6.500-6.500 6.500"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M9 9V5h10v10h-4M5 9h10v10H5z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19.500V5M5.500 11 12 4.500l6.500 6.500"/></symbol>
+</svg>
+
+<div id="winbar" hidden>
+  <button type="button" data-w="min" aria-label="縮小"><svg><use href="#i-min"/></svg></button>
+  <button type="button" data-w="max" aria-label="最大化"><svg><use href="#i-max"/></svg></button>
+  <button type="button" data-w="close" aria-label="關閉視窗"><svg><use href="#i-close"/></svg></button>
+</div>
+
+<div id="welcome" hidden>
+  <div>
+    <img src="icon-512.png" alt="" width="112" height="112">
+    <h1>您好，我是您的管家 Kairon。</h1>
+    <p>待辦、行事曆和提醒都交給我，電腦、手機、平板隨時一致。</p>
+    <button type="button" class="primary" id="loginFirst">用 Google 帳號登入</button>
+    <button type="button" id="tryIt">不登入，先試用</button>
+    <button type="button" id="mailOnly" hidden>先只用信件</button>
+    <p id="welcomeNote" role="alert"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <nav aria-label="主選單">
+    <div class="brand"><img src="icon-192.png" alt="" width="36" height="36">Kairon</div>
+    <a href="#today"><svg><use href="#i-today"/></svg>一週</a>
+    <a href="#todos"><svg><use href="#i-todos"/></svg>待辦</a>
+    <button type="button" id="add"><svg><use href="#i-plus"/></svg><span>新增</span></button>
+    <a href="#calendar"><svg><use href="#i-calendar"/></svg>行事曆</a>
+    <a href="#mail" hidden><svg><use href="#i-mail"/></svg>信件<span id="unread"></span></a>
+    <a href="#butler"><svg><use href="#i-butler"/></svg>交代</a>
+    <button type="button" class="gear"><svg><use href="#i-gear"/></svg>設定</button>
+  </nav>
+
+  <main>
+    <p id="notice" role="alert" hidden><span></span> <button type="button"></button></p>
+
+    <section id="v-today">
+      <header>
+        <div class="bar"><p id="date"></p><button type="button" class="gear icon" aria-label="設定"><svg><use href="#i-gear"/></svg></button></div>
+        <h1 id="hello"></h1>
+        <p id="next"></p>
+        <p id="progress"></p>
+      </header>
+      <div class="columns">
+        <div><h2>今天</h2><div id="agenda"></div></div>
+        <div id="due"><h2>要辦的事</h2><div id="todayTodos"></div></div>
+        <div id="later"></div>
+      </div>
+    </section>
+
+    <section id="v-todos">
+      <header><h1>待辦</h1></header>
+      <div id="todos" class="narrow"></div>
+    </section>
+
+    <section id="v-calendar">
+      <header><div class="bar"><h1 id="month"></h1>
+        <button type="button" class="icon" id="prev" aria-label="上個月"><svg><use href="#i-prev"/></svg></button>
+        <button type="button" id="goToday">今天</button>
+        <button type="button" class="icon" id="nextMonth" aria-label="下個月"><svg><use href="#i-next"/></svg></button></div></header>
+      <div class="split">
+        <div id="grid"></div>
+        <div><h2 id="dayHead"></h2><button type="button" id="addOnDay">在這天新增行程</button><div id="day"></div></div>
+      </div>
+    </section>
+
+    <section id="v-butler">
+      <header><div class="bar"><h1>交代 Kairon</h1><button type="button" id="clearChat" hidden>結束對話</button></div></header>
+      <div id="log" role="log" class="narrow"></div>
+      <form id="ask" class="narrow">
+        <input id="askText" aria-label="交代 Kairon" placeholder="想安排什麼？" autocomplete="off" enterkeyhint="send">
+        <button class="primary icon" aria-label="送出"><svg><use href="#i-send"/></svg></button>
+      </form>
+    </section>
+    <section id="v-mail"><iframe id="mail" title="信件"></iframe></section>
+  </main>
+</div>
+
+<div id="toast" role="status" hidden><span></span><button type="button" hidden></button></div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <form method="dialog">
+    <h2 id="sheetTitle" tabindex="-1"></h2>
+    <div class="segments" role="radiogroup" aria-label="種類">
+      <label><input type="radio" name="kind" value="todo">待辦</label>
+      <label><input type="radio" name="kind" value="event">行程</label>
+    </div>
+    <input name="title" class="title" required maxlength="1024" autocomplete="off" aria-label="名稱" aria-describedby="heard">
+    <p id="heard" role="status"><span></span> <button type="button" class="link">照原文記下</button></p>
+    <fieldset id="todoFields">
+      <label>日期<input name="due" type="date"></label>
+      <div class="chips" id="dueChips"></div>
+      <label>備註<textarea name="notes" rows="2" maxlength="8192"></textarea></label>
+    </fieldset>
+    <fieldset id="eventFields">
+      <div class="pair"><label>開始<input name="startDate" type="date" required></label><label>時間<input name="startTime" type="time" aria-label="開始時間"></label></div>
+      <div class="pair"><label>結束<input name="endDate" type="date" aria-label="結束日期"></label><label>時間<input name="endTime" type="time" aria-label="結束時間"></label></div>
+      <p class="hint">時間都空白就是整天。只填開始時間，長度是一小時。</p>
+      <div class="pair even">
+        <label>重複<select name="repeat"><option value="">不重複</option><option value="DAILY">每天</option><option value="WEEKLY">每週</option><option value="MONTHLY">每月</option></select></label>
+        <label>提醒<select name="reminder">
+          <option value="keep"></option><option value="none">不提醒</option><option value="0">準時</option><option value="10">10 分鐘前</option><option value="30">30 分鐘前</option><option value="60">1 小時前</option><option value="1440">1 天前</option>
+        </select></label>
+      </div>
+    </fieldset>
+    <p class="error" role="alert"></p>
+    <div class="buttons"><button type="button" class="delete">刪除</button><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <form method="dialog">
+    <h2 id="setTitle">設定</h2>
+    <div class="row"><div><b>帳號</b><p class="hint" id="who"></p></div><button type="button" id="account"></button></div>
+    <div class="row"><div><b>電腦提醒</b><p class="hint">開著 Kairon 時跳通知。手機由 Google 日曆 App 提醒，關著 Kairon 也會響。</p></div><button type="button" id="notify"></button></div>
+    <div class="row" id="installRow" hidden><div><b>安裝到這台裝置</b><p class="hint">像一般 App 一樣從桌面打開。</p></div><button type="button" id="install">安裝</button></div>
+    <div id="aiKeyRow"><label>Claude API 金鑰<input name="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+    <p class="hint">用來跟 Kairon 對話。金鑰只存在這台裝置；對話時，相關的待辦和行程會傳給 Claude，費用算在你的 Claude Console 帳戶。</p></div>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div>
+  </form>
+</dialog>
+</body>
+</html>

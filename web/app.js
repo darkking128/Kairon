@@ -1,0 +1,577 @@
+import { host, win } from './host.js';
+import * as G from './google.js';
+import { startDemo } from './demo.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, parseQuick } from './logic.js';
+
+const $ = id => document.getElementById(id);
+function h(tag, props = {}, ...kids) {
+  const { style, data, ...rest } = props;
+  const el = Object.assign(document.createElement(tag), tag === 'button' ? { type: 'button' } : {}, rest);
+  if (style) el.style.cssText = style;
+  Object.assign(el.dataset, data);
+  el.append(...kids.filter(Boolean));
+  return el;
+}
+const color = c => `--c:${/^#[\da-f]{3,8}$/i.test(c) ? c : '#2f8f74'}`;
+const fullDate = day => midnight(day).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
+
+let data = JSON.parse(localStorage.getItem('snapshot') || '{"todos":[],"events":[],"cals":[]}');
+let selected = ymd(new Date());
+let lastDay = selected;
+let busy = false;          // AI 執行中
+let latest = 0;            // 只採用最後一次同步的結果
+let chat = JSON.parse(sessionStorage.getItem('chat') || '{"log":[],"messages":[]}');
+
+// ---- 畫面 ----
+const VIEWS = ['today', 'todos', 'calendar', 'butler', ...(win ? ['mail'] : [])];
+const scroller = win ? document.body : document.scrollingElement; // 電腦版上面有視窗列，由 body 捲動
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const wide = matchMedia('(min-width: 60rem)');
+// 從哪個方向來就往哪個方向滑進去
+const slide = (el, way, axis) => { if (way && !calm.matches) el.animate([{ opacity: 0, translate: axis === 'y' ? `0 ${way * 28}px` : `${way * 28}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); };
+function route() {
+  if (location.hash === '#new') { history.replaceState(null, '', '#today'); openSheet(); }
+  const view = VIEWS.find(v => '#' + v === location.hash) || 'today';
+  const links = [...document.querySelectorAll('nav a')], at = v => links.findIndex(a => a.hash === '#' + v);
+  const old = document.body.dataset.view, section = $('v-' + view);
+  document.body.dataset.view = view;
+  if (old && old !== view) {
+    slide(section, Math.sign(at(view) - at(old)), wide.matches ? 'y' : 'x');
+    section.classList.add('enter'); // 清單一列一列出現；用完就拿掉，免得每次重畫都再播一次
+    setTimeout(() => section.classList.remove('enter'), 700);
+  }
+  links.forEach(a => {
+    if (a.hash === '#' + view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  scroller.scrollTo(0, view === 'butler' ? scroller.scrollHeight : 0);
+}
+
+function todoRow(t) {
+  const today = ymd(new Date());
+  const li = h('li', { className: 'todo' });
+  li.append(h('div', { className: 'slide' },
+    h('button', { className: 'done', role: 'checkbox', ariaChecked: String(t.done), ariaLabel: `完成「${t.title}」`, onclick: () => finish(t, li) }),
+    h('button', { className: 'item', onclick: () => openSheet({ kind: 'todo', item: t }) },
+      h('span', {}, t.title, t.notes && h('small', {}, t.notes)),
+      t.due && t.due !== today && !t.done && h('time', { dateTime: t.due, className: t.due < today ? 'late' : '' }, relDay(t.due, today)))));
+  if (!t.done) swipe(li, li.firstChild, () => finish(t, li), () => postpone(t));
+  return li;
+}
+function todoGroups(names, empty) {
+  const all = groupTodos(data.todos, ymd(new Date()));
+  const groups = names.filter(n => all[n].length);
+  if (!groups.length) return [empty];
+  return groups.flatMap(name => [
+    h('h3', { className: 'group' + (name === '逾期' ? ' late' : '') }, name, name === '逾期' && h('button', { className: 'link', onclick: e => moveLate(all.逾期, e.target) }, '全部改到今天')),
+    h('ul', {}, ...all[name].map(todoRow)),
+  ]);
+}
+const empty = (title, text) => h('div', { className: 'empty' }, h('b', {}, title), text);
+
+function eventCard(e, day, past) {
+  const s = startOf(e), t = endOf(e);
+  const when = e.allDay ? '整天' : `${ymd(s) < day ? '前一天' : hm(s)}–${ymd(t) > day ? '隔天' : hm(t)}`;
+  return h('button', {
+    className: 'event' + (past ? ' past' : ''),
+    style: `${color(e.color)};--h:${e.allDay ? 0 : Math.min(140, (t - s) / 60000 * .75)}px`,
+    onclick: () => (e.editable ? openSheet({ kind: 'event', item: e }) : window.open(e.link, '_blank', 'noopener')),
+  }, h('b', {}, e.title), h('small', {}, [when, e.location, e.repeats && '重複', !e.editable && '在 Google 日曆開啟'].filter(Boolean).join('，')));
+}
+function agendaNodes(day, now) {
+  const slot = (label, e, past) => h('div', { className: 'slot' }, h('time', {}, label), eventCard(e, day, past));
+  return [
+    ...eventsOn(data.events, day).filter(e => e.allDay).map(e => slot('整天', e)),
+    ...agenda(data.events, day, now).map(i =>
+      i.type === 'gap' ? h('p', { className: 'gap' }, `空檔 ${duration(i.minutes)}`)
+        : i.type === 'now' ? h('div', { className: 'now' }, h('time', {}, hm(now)), i.free >= 30 ? `現在起有 ${duration(i.free)}空檔` : '現在')
+          : slot(ymd(startOf(i.event)) < day ? '00:00' : hm(startOf(i.event)), i.event, i.past)),
+  ];
+}
+
+function render() {
+  const now = new Date(), today = ymd(now);
+
+  // 一週
+  const hi = greeting(now, data.events, data.todos), g = groupTodos(data.todos, today);
+  $('date').textContent = fullDate(today);
+  $('hello').replaceChildren(...hi.text.match(/[^，。]+[，。]?/g).map(s => h('span', {}, s))); // 只在標點後換行
+  $('next').textContent = hi.next;
+  const done = g.今天完成.length, total = done + g.今天.length + g.逾期.length;
+  $('progress').replaceChildren(...(total ? [
+    ...(total <= 10 ? Array.from({ length: total }, (_, i) => h('i', { className: i < done ? 'on' : '' })) : []),
+    h('span', {}, `辦完 ${done} / ${total} 件`)] : []));
+  $('agenda').replaceChildren(...(eventsOn(data.events, today).length ? agendaNodes(today, now) : [empty('今天沒有行程', '時間都是您的。')]));
+  $('later').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => {
+    const day = addDays(today, n), free = !eventsOn(data.events, day).length;
+    return h('section', { className: free ? 'free' : '' },
+      h('h2', {}, relDay(day, today), h('small', {}, `${+day.slice(5, 7)}/${+day.slice(8)}`)),
+      ...(free ? [h('p', {}, '沒有行程')] : agendaNodes(day, now).filter(x => x.className !== 'gap')));
+  }));
+  $('todayTodos').replaceChildren(...todoGroups(['逾期', '今天', '一週內', '今天完成'], empty('這一週沒有要辦的事', '想到什麼，按「新增」用一句話告訴我。')));
+
+  // 待辦
+  $('todos').replaceChildren(...todoGroups(Object.keys(g), empty('沒有待辦', '按「新增」，輸入「週五交作業」試試看。')));
+
+  // 行事曆
+  $('month').textContent = midnight(selected).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long' });
+  $('grid').replaceChildren(...[...'日一二三四五六'].map(d => h('span', {}, d)), ...monthGrid(selected).map(day => {
+    const list = eventsOn(data.events, day);
+    const b = h('button', {
+      className: day.slice(0, 7) === selected.slice(0, 7) ? '' : 'other',
+      ariaLabel: `${fullDate(day)}，${list.length} 個行程`, ariaPressed: String(day === selected),
+      onclick: () => go(day), data: { day },
+    }, h('b', {}, String(+day.slice(8))), h('span', { className: 'marks' }, ...list.map(e => h('i', { style: color(e.color) }, e.title))));
+    if (day === today) b.ariaCurrent = 'date';
+    return b;
+  }));
+  $('dayHead').textContent = (selected === today ? '今天，' : '') + fullDate(selected);
+  $('day').replaceChildren(...(eventsOn(data.events, selected).length ? agendaNodes(selected, now) : [empty('這天沒有行程', '')]));
+}
+
+function go(day) {
+  const sameMonth = day.slice(0, 7) === selected.slice(0, 7);
+  const inGrid = $('grid').contains(document.activeElement);
+  const way = Math.sign(midnight(day) - midnight(selected));
+  selected = day;
+  render();
+  if (!sameMonth) slide($('grid'), way);
+  if (inGrid) $('grid').querySelector(`[data-day="${day}"]`).focus();
+  if (!sameMonth) refresh();
+}
+function month(n) {
+  const d = midnight(selected.slice(0, 8) + '01');
+  d.setMonth(d.getMonth() + n);
+  go(ymd(d).slice(0, 7) === lastDay.slice(0, 7) ? lastDay : ymd(d));
+}
+
+// 左右滑。滑動有對應的按鈕可用，所以只處理觸控。
+function swipe(area, moving, right, left) {
+  let x, y, dx = 0, on;
+  const reset = () => { dx = 0; on = false; if (moving) { moving.style.translate = ''; delete area.dataset.swipe; } };
+  area.ontouchstart = e => { [{ clientX: x, clientY: y }] = e.touches; reset(); };
+  area.ontouchmove = e => {
+    const mx = e.touches[0].clientX - x, my = e.touches[0].clientY - y;
+    if (!on && Math.abs(mx) < 12 || !on && Math.abs(my) > Math.abs(mx)) return;
+    on = true; dx = mx;
+    if (moving) { moving.style.translate = dx + 'px'; area.dataset.swipe = dx > 0 ? 'done' : 'later'; }
+  };
+  area.ontouchend = () => { const d = dx; reset(); if (Math.abs(d) > 80) (d > 0 ? right : left)(); };
+  area.ontouchcancel = reset;
+}
+
+let toastTimer;
+function toast(text, label, action) {
+  const [span, button] = $('toast').children;
+  span.textContent = text;
+  button.hidden = !label;
+  button.textContent = label || '';
+  button.onclick = () => { $('toast').hidden = true; action(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+function notice(text, label, action) {
+  const [span, button] = $('notice').children;
+  $('notice').hidden = !text;
+  span.textContent = text || '';
+  button.hidden = !label;
+  button.textContent = label || '';
+  button.onclick = action;
+}
+const askLogin = text => notice(text, '登入', () => signIn());
+let signedOut = false; // 授權已失效，別再自動換新
+async function signIn(silent) {
+  if (win && !silent) { notice('請在瀏覽器完成 Google 登入。', '重新開啟', () => signIn()); $('welcomeNote').textContent = '請在瀏覽器完成 Google 登入。'; }
+  try {
+    const ok = await G.login(silent);
+    if (ok === undefined) return; // 網頁版正在跳轉
+    signedOut = !ok;
+    if (!ok) { askLogin('請重新登入 Google。'); return; }
+    if (G.isDemo()) { clearDemo(); location.reload(); return; }
+    if ($('app').hidden) { start(); return; }
+    notice('');
+    refresh();
+  } catch (err) {
+    $('welcomeNote').textContent = err.message;
+    askLogin(err.message);
+  }
+}
+function clearDemo() {
+  ['demo', 'snapshot'].forEach(k => localStorage.removeItem(k));
+  sessionStorage.removeItem('chat');
+}
+function fail(err) {
+  if (err.message === 'LOGIN') askLogin('Google 登入已過期。');
+  else toast(err.message);
+}
+
+// ---- 同步 ----
+async function refresh() {
+  const mine = ++latest;
+  try {
+    const grid = monthGrid(selected), today = ymd(new Date());
+    const ranges = [[grid[0], addDays(grid[41], 1)]];
+    // 看別的月份時，一週的畫面和提醒仍需要今天起七天的行程
+    if (today < grid[0] || addDays(today, 7) > ranges[0][1]) ranges.push([today, addDays(today, 7)]);
+    const [todos, [cals, events]] = await Promise.all([G.getTodos(), G.getCalendars().then(async cals =>
+      [cals, (await Promise.all(ranges.map(r => G.getEvents(cals, ...r)))).flat()])]);
+    if (mine !== latest) return;
+    if (G.isDemo()) notice('試用中，資料只存在這台裝置。', '同步設定', openSettings); else notice('');
+    const fresh = { todos, cals, events: [...new Map(events.map(e => [e.key, e])).values()] };
+    if (JSON.stringify(fresh) === JSON.stringify(data)) return; // 沒變就不重畫，免得打斷正在操作的焦點
+    data = fresh;
+    try { localStorage.setItem('snapshot', JSON.stringify(data)); } catch { /* 空間滿了只是少了離線畫面 */ }
+    render();
+  } catch (err) {
+    if (mine === latest) fail(err);
+  }
+}
+
+// 寫入後重新同步；失敗時丟出錯誤，讓呼叫的人決定怎麼顯示
+async function save(action) {
+  await action();
+  latest++; // 作廢寫入前就開始的同步，免得舊資料蓋回來
+  return refresh();
+}
+
+async function finish(t, li) {
+  const done = !t.done;
+  li.classList.add('leaving');
+  li.inert = true;
+  navigator.vibrate?.(12);
+  try {
+    await Promise.all([G.setDone(t, done), new Promise(r => setTimeout(r, calm.matches ? 0 : 400))]);
+    data.todos = data.todos.map(x => (x.id === t.id ? { ...x, done } : x));
+    render();
+    if (done) toast(`辦完「${t.title}」`, '復原', () => save(() => G.setDone(t, false)).catch(fail));
+    latest++;
+    refresh();
+  } catch (err) {
+    li.classList.remove('leaving');
+    li.inert = false;
+    fail(err);
+  }
+}
+function moveTo(list, due, text) {
+  const back = () => save(() => Promise.all(list.map(t => G.updateTodo(t, { due: t.due })))).catch(fail);
+  return save(() => Promise.all(list.map(t => G.updateTodo(t, { due }))))
+    .then(() => toast(text, '復原', back), err => { fail(err); refresh(); });
+}
+const postpone = t => moveTo([t], addDays(ymd(new Date()), 1), `「${t.title}」延到明天`);
+const moveLate = (list, button) => { button.disabled = true; moveTo(list, ymd(new Date()), `${list.length} 件逾期的待辦改到今天`); };
+
+// ---- 新增與修改 ----
+const sheet = $('sheet'), form = sheet.querySelector('form'), f = form.elements;
+let editing, heard, raw, manual, kindPicked, base;
+
+function showKind() {
+  const event = f.kind.value === 'event';
+  $('todoFields').hidden = $('todoFields').disabled = event;
+  $('eventFields').hidden = $('eventFields').disabled = !event;
+  // 待辦存不了時間，就把原文留在標題裡
+  const lost = !event && heard?.time;
+  $('heard').lastElementChild.hidden = !heard || lost;
+  $('heard').firstElementChild.textContent = !heard ? '' : lost ? '待辦只記日期。要準時提醒，請選行程。'
+    : `會記成「${heard.title}」` + (heard.date ? `，${relDay(heard.date, ymd(new Date()))}` : '') + (heard.time ? ` ${heard.time}` : '');
+}
+function listen() {
+  if (editing) return;
+  const p = parseQuick(f.title.value, new Date());
+  heard = !raw && p.title && (p.date || p.remind) ? p : null;
+  if (!manual) {
+    const v = heard || {};
+    if (!kindPicked) f.kind.value = v.time || v.repeat ? 'event' : base.kind;
+    f.due.value = v.date || (base.kind === 'todo' ? base.day : '');
+    f.startDate.value = v.date || base.day || ymd(new Date());
+    f.startTime.value = v.time || '';
+    f.endDate.value = v.endDate || '';
+    f.endTime.value = v.endTime || '';
+    f.repeat.value = v.repeat || '';
+    f.reminder.value = v.remind && v.time ? '0' : 'keep';
+  }
+  showKind();
+}
+
+function openSheet({ kind = 'todo', item, day = '', title = '', notes = '' } = {}) {
+  form.reset();
+  editing = item; heard = null; raw = manual = kindPicked = false; base = { kind, day, notes };
+  const event = item && kind === 'event';
+  const before = event && {
+    startDate: ymd(startOf(item)), startTime: item.allDay ? '' : hm(startOf(item)),
+    endDate: item.allDay ? addDays(item.end, -1) : ymd(endOf(item)), endTime: item.allDay ? '' : hm(endOf(item)),
+  };
+  f.kind.value = kind;
+  f.title.value = item?.title || title;
+  f.notes.value = notes;
+  f.title.placeholder = item ? '' : '例如：明天下午三點開會';
+  form.querySelector('.segments').hidden = !!item;
+  $('heard').hidden = !!item;
+  f.repeat.parentElement.hidden = !!item;
+  f.reminder.options[0].textContent = item ? '維持原設定' : '日曆預設';
+  $('sheetTitle').textContent = item ? (event ? '修改行程' : '修改待辦') : '要記下什麼？';
+  if (event) for (const k in before) f[k].value = before[k];
+  else if (item) { f.due.value = item.due; f.notes.value = item.notes; }
+  if (item) showKind(); else listen();
+
+  const error = form.querySelector('.error'), del = form.querySelector('.delete');
+  const buttons = [...form.querySelectorAll('.buttons button')];
+  error.textContent = '';
+  del.hidden = !item;
+  del.textContent = item?.repeats ? '刪除這一次' : '刪除';
+  const run = async (action, text) => {
+    buttons.forEach(b => { b.disabled = true; });
+    error.textContent = '';
+    try {
+      await action();
+      sheet.close();
+      latest++;
+      refresh();
+      toast(text);
+    } catch (err) {
+      error.textContent = err.message === 'LOGIN' ? 'Google 登入已過期。請先複製內容，關閉視窗後重新登入。' : err.message;
+      if (err.message === 'LOGIN') fail(err);
+    }
+    buttons.forEach(b => { b.disabled = false; });
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(form));
+    const title = (heard && !(v.kind === 'todo' && heard.time) ? heard.title : v.title).trim();
+    if (!title) { error.textContent = '請填名稱'; return; }
+    run(async () => {
+      if (v.kind === 'todo') return item ? G.updateTodo(item, { title, due: v.due, notes: v.notes }) : G.addTodo({ title, due: v.due, notes: v.notes });
+      const change = { title };
+      // 沒動到時間就不送，免得改掉其他時區或秒數
+      if (!item || Object.keys(before).some(k => v[k] !== before[k])) Object.assign(change, toGoogleTimes(v));
+      if (v.reminder !== 'keep') change.reminder = v.reminder === 'none' ? null : +v.reminder;
+      return item ? G.updateEvent(item, change) : G.addEvent({ ...change, repeat: v.repeat, notes: base.notes });
+    }, item ? '已儲存' : `已記下「${title}」`);
+  };
+  del.onclick = () => {
+    if (confirm(item.repeats ? '只會刪除這一次。要刪除整個系列，請到 Google 日曆。確定嗎？' : '確定要刪除嗎？')) run(() => (event ? G.deleteEvent(item) : G.deleteTodo(item)), '已刪除');
+  };
+  sheet.showModal();
+  (item ? $('sheetTitle') : f.title).focus(); // 修改時不要一打開就彈出手機鍵盤
+}
+form.oninput = e => {
+  if (e.target === f.title) return listen();
+  if (e.target.name === 'kind') kindPicked = true; else manual = true;
+  showKind();
+};
+$('heard').lastElementChild.onclick = () => {
+  raw = true;
+  manual = false;
+  listen();
+  f.title.focus();
+};
+for (const [label, pick] of [['今天', t => t], ['明天', t => addDays(t, 1)], ['下週一', t => addDays(t, 7 - (midnight(t).getDay() + 6) % 7)], ['沒有日期', () => '']]) {
+  $('dueChips').append(h('button', { onclick: () => { f.due.value = pick(ymd(new Date())); manual = true; } }, label));
+}
+
+// ---- 設定 ----
+let installer;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
+function openSettings() {
+  const box = $('settings');
+  box.querySelector('form').elements.aiKey.value = localStorage.getItem('aiKey') || '';
+  $('notify').closest('.row').hidden = host && !win; // iPhone 由 Google 日曆 App 提醒
+  const state = win ? 'granted' : 'Notification' in window ? Notification.permission : 'denied';
+  $('notify').disabled = state !== 'default';
+  $('notify').textContent = { granted: '已開啟', denied: '瀏覽器已封鎖', default: '開啟' }[state];
+  $('installRow').hidden = !installer;
+  const demo = G.isDemo(), none = !demo && !localStorage.getItem('account');
+  $('who').textContent = none ? '還沒登入 Google，待辦和行事曆需要登入。' : !demo ? localStorage.getItem('account') || 'Google 帳號' : G.canLogin ? '試用中。登入後，試用的內容不會帶過去。' : '試用中。要同步到其他裝置，請先照 README 申請 Google 用戶端 ID。';
+  $('account').textContent = none ? '登入 Google' : demo ? (G.canLogin ? '登入 Google' : '結束試用') : '登出';
+  $('account').onclick = async () => {
+    if (none || demo && G.canLogin) { box.close(); signIn(); return; }
+    if (confirm(demo ? '試用的內容會被清除，確定嗎？' : '確定要登出嗎？這台裝置的資料會清除，Google 上的不受影響。' + (win ? '信件帳號也會保留。' : ''))) { await G.logout(); location.replace(location.pathname); }
+  };
+  box.showModal();
+}
+$('settings').querySelector('form').onsubmit = e => {
+  const key = e.target.elements.aiKey.value.trim();
+  if (key) localStorage.setItem('aiKey', key); else localStorage.removeItem('aiKey');
+  renderChat();
+};
+$('notify').onclick = async () => { await Notification.requestPermission(); $('settings').close(); openSettings(); };
+$('install').onclick = () => { installer.prompt(); installer = null; $('settings').close(); };
+document.querySelectorAll('dialog').forEach(d => {
+  d.querySelector('.cancel').onclick = () => d.close();
+});
+
+// ---- 跟管家對話 ----
+// 電腦版用 Claude Code，手機版用自己的 API 金鑰
+const IDEAS = win ? ['今天有什麼行程？', '還有哪些待辦？', '下週三下午三點英文小考'] : ['今天還有什麼事？', '明天下午有空嗎？', '把逾期的待辦排到這週'];
+$('aiKeyRow').hidden = win;
+function renderChat(waiting) {
+  $('clearChat').hidden = !chat.log.length;
+  $('clearChat').disabled = $('ask').querySelector('button').disabled = !!waiting;
+  const key = win || localStorage.getItem('aiKey');
+  $('log').replaceChildren(...(chat.log.length ? chat.log.map(([who, text]) => h('p', { className: who }, text)) : [h('div', { className: 'intro' },
+    h('h2', {}, '有什麼要我安排的？'),
+    h('p', {}, win ? '用說的就好，我會查行程、新增、把待辦打勾，也能陪您聊天。改時間和刪除請點那個項目。' : key ? '用說的就好，我會查行程、新增、改時間。刪除要您自己來。' : '跟我對話需要 Claude API 金鑰。沒有金鑰也沒關係，按「新增」一樣聽得懂「明天下午三點開會」。'),
+    ...(key ? IDEAS.map(t => h('button', { onclick: () => { $('askText').value = t; $('ask').requestSubmit(); } }, t)) : [h('button', { onclick: openSettings }, '填入金鑰')]))]),
+  waiting ? h('p', { className: 'waiting' }, '這就去辦') : '',
+  chat.offer && !waiting ? h('button', { className: 'offer', onclick: addOffer }, `把「${chat.offer.summary}」記進行事曆`) : '');
+  if (document.body.dataset.view === 'butler') scroller.scrollTo(0, scroller.scrollHeight);
+}
+$('clearChat').onclick = () => { chat = { log: [], messages: [] }; sessionStorage.removeItem('chat'); renderChat(); };
+async function addOffer(e) {
+  e.target.disabled = true;
+  try {
+    await G.addEvent((await import('./claude.js')).toEvent(chat.offer));
+    chat.log.push(['butler', `已加入行事曆：${chat.offer.summary}`]);
+    chat.offer = null;
+    refresh();
+  } catch (err) { fail(err); }
+  renderChat();
+}
+$('ask').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('askText').value.trim();
+  if (!text || busy) return;
+  if (!win && !localStorage.getItem('aiKey')) { openSettings(); return; }
+  if (G.minutesLeft() <= 0) { fail(new Error('LOGIN')); return; }
+  busy = true;
+  $('askText').value = '';
+  const before = [...chat.log];
+  chat.offer = null;
+  chat.log.push(['me', text]);
+  renderChat(true);
+  const ai = import(win ? './claude.js' : './ai.js'); // SDK 較大，用到才載入
+  try {
+    const r = await (await ai).ask(text, win ? before : chat.messages, data.cals);
+    if (!win) chat.messages = r.messages;
+    chat.offer = r.offer;
+    chat.log.push(['butler', r.reply]);
+    if (r.open) openSheet({ kind: 'event', item: r.open });
+  } catch (err) {
+    const why = await ai.then(m => m.explain(err), () => '載入 AI 功能失敗，請檢查網路。');
+    chat.log.push(['error', win ? why : why + ' 部分動作可能已經完成，請看一下清單。']);
+    if (err.message === 'LOGIN') fail(err);
+    $('askText').value ||= text;
+  }
+  busy = false;
+  try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch { /* 太長就不保留 */ }
+  renderChat();
+  latest++;
+  refresh();
+};
+
+// ---- 定時：提醒、換日、同步、換新登入 ----
+let lastCheck = Date.now(), lastSync = Date.now();
+const desktop = matchMedia('(pointer: fine)').matches; // 手機由 Google 日曆 App 提醒，避免重複
+const idle = () => !busy && !$('askText').value && !document.querySelector('dialog[open]');
+function tick() {
+  const now = Date.now(), today = ymd(new Date());
+  const text = e => (e.allDay ? fullDate(e.start) : `${relDay(ymd(startOf(e)), today)} ${hm(startOf(e))}`);
+  if (win) {
+    for (const e of dueReminders(data.events, lastCheck, now)) host('notify', { title: e.title, body: text(e) });
+  } else if (desktop && 'Notification' in window && Notification.permission === 'granted') {
+    for (const e of dueReminders(data.events, lastCheck, now)) {
+      new Notification(e.title, { body: text(e), icon: 'icon-192.png', tag: e.key + e.start });
+    }
+  }
+  lastCheck = now;
+  if (today !== lastDay) {
+    if (selected === lastDay) selected = today;
+    lastDay = today;
+  }
+  // 電腦版換新不會離開這一頁，隨時可以做；網頁版要等使用者沒在操作
+  if (G.minutesLeft() < 5 && G.canRenew() && (host ? !signedOut : idle() && G.minutesLeft() > 0)) { signIn(true); return; }
+  if (now - lastSync >= (document.hidden ? 300000 : 60000) && G.minutesLeft() > 0) { lastSync = now; refresh(); }
+  // 更新「現在」的位置，但不打斷鍵盤操作或滑動
+  if (idle() && !document.querySelector('main :focus, [data-swipe], .leaving')) render();
+}
+
+$('add').onclick = () => openSheet(document.body.dataset.view === 'calendar' ? { kind: 'event', day: selected } : document.body.dataset.view === 'today' ? { day: ymd(new Date()) } : {});
+document.querySelectorAll('.gear').forEach(b => { b.onclick = openSettings; });
+$('addOnDay').onclick = () => openSheet({ kind: 'event', day: selected });
+$('prev').onclick = () => month(-1);
+$('nextMonth').onclick = () => month(1);
+$('goToday').onclick = () => go(ymd(new Date()));
+swipe($('grid'), null, () => month(-1), () => month(1));
+// 滾輪換月。頁面還能捲就先捲，捲到底才換
+let wheeled = 0;
+$('grid').addEventListener('wheel', e => {
+  const page = scroller, down = e.deltaY > 0;
+  if (e.ctrlKey || !e.deltaY || (down ? page.scrollTop + page.clientHeight < page.scrollHeight - 1 : page.scrollTop > 0)) return;
+  e.preventDefault();
+  if (e.timeStamp - wheeled < 250) return; // 觸控板一次會送很多個事件
+  wheeled = e.timeStamp;
+  month(down ? 1 : -1);
+}, { passive: false });
+document.addEventListener('keydown', e => {
+  if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !$('app').hidden && !e.target.closest('input, textarea, select, dialog')) { e.preventDefault(); $('add').click(); }
+});
+
+// ---- 啟動 ----
+function start() {
+  $('welcome').hidden = true;
+  $('app').hidden = false;
+  addEventListener('hashchange', route);
+  render();
+  renderChat();
+  route();
+  if (win) $('mail').src = 'mail/index.html';
+  if (G.minutesLeft() > 0) refresh();
+  else if (host && G.canRenew()) signIn(true);
+  else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
+  else askLogin(result || (navigator.onLine ? '請重新登入 Google。' : '目前離線，顯示的是上次同步的內容。'));
+  setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (G.minutesLeft() > 0) { lastSync = Date.now(); refresh(); } else if (idle() && $('notice').hidden && G.canRenew()) signIn(true);
+  });
+}
+
+// ---- 電腦版自己畫的視窗列 ----
+if (win) {
+  const bar = $('winbar'), root = document.documentElement;
+  root.classList.add('win');
+  bar.hidden = false;
+  bar.onclick = e => { const b = e.target.closest('button'); if (b) host('window', { action: b.dataset.w }); };
+  // 表單開著時外面的按鈕按不到，所以點在按鈕的位置就當成按了它
+  addEventListener('click', e => {
+    if (e.target.tagName !== 'DIALOG') return;
+    [...bar.children].find(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; })?.click();
+  });
+  chrome.webview.addEventListener('message', ({ data: m }) => {
+    if (m.event !== 'win') return;
+    const b = bar.querySelector('[data-w=max]');
+    b.ariaLabel = m.max ? '還原視窗' : '最大化';
+    b.querySelector('use').setAttribute('href', m.max ? '#i-restore' : '#i-max');
+  });
+  // 視窗最上緣有一條細邊不屬於網頁，顏色要跟著主題
+  const tint = () => host('window', { action: 'color', color: getComputedStyle(bar).backgroundColor });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
+  new MutationObserver(tint).observe(root, { attributeFilter: ['style'] });
+  tint();
+}
+
+if (win) {
+  document.querySelector('[href="#mail"]').hidden = false;
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== $('mail').contentWindow) return;
+    if (e.data.capture) openSheet(e.data.capture);
+    else if ('unread' in e.data) $('unread').textContent = e.data.unread || '';
+  });
+} else if (!host) navigator.serviceWorker?.register('sw.js');
+const result = G.finishLogin();
+if (result === 'ok' && G.isDemo()) {
+  clearDemo();
+  location.reload();
+} else if (!host && result === null && G.minutesLeft() <= 0 && G.canRenew()) {
+  G.login(true);
+} else if (G.minutesLeft() > 0 || localStorage.getItem('account') || win && localStorage.getItem('mailOnly')) {
+  start();
+} else {
+  $('welcome').hidden = false;
+  $('welcomeNote').textContent = result || (G.canLogin ? '' : '登入功能要先照 README 設定。現在可以先試用。');
+  $('loginFirst').hidden = !G.canLogin;
+  $('mailOnly').hidden = !win;
+  $('mailOnly').onclick = () => { localStorage.setItem('mailOnly', '1'); location.hash = '#mail'; start(); };
+  $('tryIt').className = G.canLogin ? '' : 'primary';
+  $('loginFirst').onclick = () => signIn();
+  $('tryIt').onclick = () => { startDemo(); start(); };
+}
