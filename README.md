@@ -10,7 +10,6 @@
 
 [![test](https://github.com/darkking128/Kairon/actions/workflows/test.yml/badge.svg)](https://github.com/darkking128/Kairon/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Windows | iPhone | Web](https://img.shields.io/badge/Windows%20%7C%20iPhone%20%7C%20Web-333333)
 
 [**開啟網頁版**](https://darkking128.github.io/Kairon/) | [Windows 安裝](#windows) | [申請 Google 用戶端](#申請-google-用戶端) | [回報問題](https://github.com/darkking128/Kairon/issues)
 

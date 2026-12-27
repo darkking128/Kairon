@@ -10,7 +10,6 @@ An everyday helper that keeps to-dos, calendar, mail and reminders in one place.
 
 [![test](https://github.com/darkking128/Kairon/actions/workflows/test.yml/badge.svg)](https://github.com/darkking128/Kairon/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Windows | iPhone | Web](https://img.shields.io/badge/Windows%20%7C%20iPhone%20%7C%20Web-333333)
 
 [**Open the web version**](https://darkking128.github.io/Kairon/) | [Install on Windows](#windows) | [Get a Google client](#getting-a-google-client) | [Report a problem](https://github.com/darkking128/Kairon/issues)
 
