@@ -41,19 +41,37 @@ const root = document.documentElement;
 root.dataset.nav = localStorage.getItem('nav') || 'top';
 const setTheme = t => { root.style.colorScheme = t === 'auto' ? '' : t; };
 if (!win) setTheme(localStorage.getItem('theme') || 'auto');
-// iPhone 的鍵盤是蓋在網頁上面的，版面高度不會變。量出看得到的範圍，讓表單剛好放在鍵盤上方
+// iPhone 的鍵盤蓋在網頁上面。量出看得到的範圍，讓表單剛好放在鍵盤上方
 if (!win && window.visualViewport) {
   const vv = window.visualViewport;
+  let full = 0, width = 0; // 加到主畫面的版本，鍵盤打開時 innerHeight 也會跟著變小，所以要自己記住沒有鍵盤時的高度
   const fit = () => {
+    if (vv.width !== width) { width = vv.width; full = 0; } // 轉方向就重量
+    full = Math.max(full, vv.height);
     root.style.setProperty('--vvt', vv.offsetTop + 'px');
     root.style.setProperty('--vvh', vv.height + 'px');
     root.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
-    const open = innerHeight - vv.height > 150; // 網址列收合只差幾十點，不算鍵盤
+    const open = full - vv.height > 150; // 網址列收合只差幾十點，不算鍵盤
     root.classList.toggle('kb', open);
     if (open) document.activeElement?.closest('dialog') && document.activeElement.scrollIntoView({ block: 'nearest' });
   };
   vv.onresize = vv.onscroll = fit;
   fit();
+  // 表單開著時把後面的頁面釘住，不然手指一滑畫面就跟著跳
+  let heldAt = null;
+  new MutationObserver(() => {
+    const open = !!document.querySelector('dialog[open]');
+    if (open === (heldAt !== null)) return;
+    if (open) heldAt = scrollY;
+    Object.assign(document.body.style, open ? { position: 'fixed', left: '0', right: '0', top: -heldAt + 'px' } : { position: '', left: '', right: '', top: '' });
+    if (!open) { scrollTo(0, heldAt); heldAt = null; }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  // 鍵盤打開、表單本身不用捲的時候，上下滑什麼都不動（標籤那排仍可左右滑）
+  addEventListener('touchmove', e => {
+    if (heldAt === null || !root.classList.contains('kb') || e.target.closest('.chips, textarea')) return;
+    const box = e.target.closest('dialog');
+    if (!box || box.scrollHeight <= box.clientHeight + 1) e.preventDefault();
+  }, { passive: false });
 }
 // 從哪個方向來就往哪個方向滑進去
 const slide = (el, way, axis) => { if (way && !calm.matches) el.animate([{ opacity: 0, translate: axis === 'y' ? `0 ${way * 28}px` : `${way * 28}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' }); };
@@ -762,7 +780,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.12i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.13i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin('登入 Google 後，這裡會有待辦和行事曆。');
