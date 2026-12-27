@@ -51,18 +51,6 @@ test('AI 給的日期', () => {
   for (const bad of ['2026-02-30', '明天', '2026-12-24T25:00', '2026-12-24T15:00Z']) assert.throws(() => L.splitWhen(bad));
 });
 
-test('問候語', () => {
-  const now = new Date('2026-12-23T09:00');
-  const say = (...x) => L.greeting(now, ...x);
-  const dentist = ev('2026-12-23T14:00', '2026-12-23T15:00'), late = [{ due: '2026-12-22' }];
-  assert.equal(say([], []), '早安。今天沒有安排。');
-  assert.equal(say([dentist], []), '早安。今天下午有 1 個行程，其他時間都空著。');
-  assert.equal(say([dentist], late), '早安。今天下午有 1 個行程，還有 1 件待辦要處理。');
-  assert.equal(say([dentist, dentist], late), '早安。今天有 2 個行程，1 件待辦要處理，其中 1 件已逾期。');
-  assert.equal(say([ev('2026-12-23', '2026-12-24')], []), '早安。今天有 1 個行程。');
-  assert.equal(say([ev('2026-12-23T00:30', '2026-12-23T12:00')], []), '早安。今天凌晨有 1 個行程，其他時間都空著。');
-});
-
 test('一週：空的日子併成一組，今天自成一列', () => {
   const rows = busy => L.weekRows('2026-12-28', d => busy.includes(d)).map(r => r.map(d => +d.slice(8)).join());
   assert.deepEqual(rows(['2026-12-28', '2027-01-01']), ['28', '29,30,31', '1', '2,3']);

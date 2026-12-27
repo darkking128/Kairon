@@ -2,7 +2,7 @@ import './i18n.js';
 import { host, win } from './host.js';
 import * as G from './google.js';
 import { startDemo } from './demo.js';
-import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, greeting, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT, pickSlot, pickDay, around, joinRanges, mergeEvents, nearby } from './logic.js';
+import { ymd, hm, addDays, midnight, monthGrid, startOf, endOf, eventsOn, groupTodos, dueReminders, toGoogleTimes, relDay, duration, agenda, weekRows, parseQuick, isTag, URGENT, pickSlot, pickDay, around, joinRanges, mergeEvents, nearby } from './logic.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -178,21 +178,11 @@ function render() {
   const now = new Date(), today = ymd(now);
 
   // 一週
-  const hi = greeting(now, data.events, data.todos), g = groupTodos(data.todos, today);
-  $('date').textContent = fullDate(today);
-  $('hello').replaceChildren(...hi.match(/[^，。]+[，。]?/g).map(s => h('span', {}, s))); // 只在標點後換行
-  const done = g.今天完成.length, total = done + g.今天.length + g.逾期.length;
-  $('progress').replaceChildren(...(total ? [
-    ...(total <= 10 ? Array.from({ length: total }, (_, i) => h('i', { className: i < done ? 'on' : '' })) : []),
-    h('span', {}, L`辦完 ${done} / ${total} 件`)] : []));
+  const g = groupTodos(data.todos, today);
   const open = Object.values(g).slice(0, 5).flat(), dueOn = day => open.filter(t => t.due === day); // 用分好組的順序，急件在前
   const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
   // 手機是清單版：標題簡短，一行一件
   const phone = !wide.matches;
-  if (phone) {
-    $('date').textContent = L`今天 ${eventsOn(data.events, today).length} 個行程・${g.今天.length + g.逾期.length} 件待辦`;
-    $('hello').textContent = L('這一週');
-  }
   const dayName = day => `${day === today ? L('今天 ') : day === addDays(today, 1) ? L('明天 ') : ''}${+day.slice(5, 7)}/${+day.slice(8)}${EN ? ' ' : '（'}${WEEK[midnight(day).getDay()]}${EN ? '' : '）'}`;
   const weekCard = (e, day) => {
     const card = eventCard(e, day, day === today && endOf(e) <= now,
@@ -890,7 +880,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.18i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.19i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

@@ -65,14 +65,6 @@ main > section { display: none; }
 header { color: var(--ink); background: var(--side); padding: calc(.75rem + env(safe-area-inset-top)) var(--pad) 1.25rem; margin-bottom: 1.5rem; }
 .bar { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .bar > :first-child { flex: 1; }
-#date { color: var(--soft); }
-#hello span { display: inline-block; }
-#hello { max-width: 21em; word-spacing: -.15em; }
-#progress:empty { display: none; }
-#progress { display: flex; align-items: center; gap: .45rem; margin-top: 1.1rem; font-variant-numeric: tabular-nums; }
-#progress i { width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid var(--primary); }
-#progress i.on { background: var(--primary); }
-#progress span { margin-left: .35rem; color: var(--soft); }
 .columns, .split, .narrow { padding-inline: var(--pad); }
 .columns { display: grid; gap: 2.25rem; }
 
@@ -269,7 +261,7 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 @media (max-width: 59.99rem) { #notice:not([hidden]) ~ section header { padding-top: .75rem; } }
 /* 手機：一週是清單，待辦依標籤分卡（電腦版不套用） */
 @media (max-width: 59.99rem) {
-  #progress, #tagBar { display: none; }
+  #tagBar { display: none; }
   #agenda .day { display: block; padding: 1rem 0 .5rem; }
   #agenda .day h2 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: 700; }
   #agenda .day:first-child h2 { color: var(--gold); }
@@ -395,11 +387,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   main { min-width: 0; max-width: 76rem; padding-bottom: 3rem; }
   header { background: none; color: inherit; padding-top: 2rem; margin-bottom: 1.75rem; }
   h1 { font-size: 2.4rem; }
-  #hello { max-width: none; }
-  #date, #progress span { color: var(--soft); }
-  #date { min-height: 0; }
-  #v-today .gear { display: none; }
-  #v-today .bar { min-height: 0; margin-bottom: .4rem; }
+  #v-today header { margin: 0; padding-block: 1.5rem 0; }
+  #v-today .bar { display: none; }
   .columns { grid-template-columns: minmax(0, 1fr) 20rem; gap: 3.5rem; }
   .day { grid-template-columns: 5.5rem minmax(0, 1fr); }
   #agenda > .quiet { padding-left: 6.25rem; }
@@ -500,3 +489,5 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   .wheel button { display: block; width: 100%; height: 40px; min-height: 0; padding: 0; border: 0; background: none; font-size: 1.5rem; font-variant-numeric: tabular-nums; scroll-snap-align: center; }
   .wheel button:active { scale: 1; }
 }
+#v-today .bar { justify-content: flex-end; }
+#v-today .gear { flex: none; }

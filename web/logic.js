@@ -59,23 +59,6 @@ export function dueReminders(events, from, to) {
   }));
 }
 
-export function greeting(now, events, todos) {
-  const h = now.getHours(), today = ymd(now);
-  const hello = h < 5 ? L('夜深了') : h < 11 ? L('早安') : h < 14 ? L('午安') : h < 18 ? L('下午好') : L('晚上好');
-  const day = eventsOn(events, today);
-  const g = groupTodos(todos, today);
-  const due = g.今天.length + g.逾期.length;
-  const done = g.今天完成.length;
-  const only = day.length === 1 && !day[0].allDay && ymd(startOf(day[0])) === today && endOf(day[0]) > now && startOf(day[0]).getHours();
-  if (typeof only === 'number') {
-    const part = only < 5 ? L('凌晨') : only < 11 ? L('早上') : only < 14 ? L('中午') : only < 17 ? L('下午') : only < 19 ? L('傍晚') : L('晚上');
-    return L`${hello}。今天${part}有 1 個行程，${due ? L`還有 ${due} 件待辦要處理` : '其他時間都空著'}。`;
-  }
-  const parts = [day.length && L`今天有 ${day.length} 個行程`,
-    due && L`${day.length ? '' : L('今天有 ')}${due} 件待辦要處理${g.逾期.length ? L`，其中 ${g.逾期.length} 件已逾期` : ''}`].filter(Boolean);
-  return `${hello}${L('。')}${parts.length ? parts.join(L('，')) : done ? L('今天的事都辦完了') : L('今天沒有安排')}${L('。')}`;
-}
-
 // 今天起七天。今天一定自成一列，其他空的日子把連著的併成一組。
 export function weekRows(today, busy) {
   const rows = [[today]];
