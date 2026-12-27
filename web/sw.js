@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(e.request);
+      const res = await fetch(e.request, { cache: 'no-cache' }); // GitHub Pages 讓瀏覽器留舊檔 10 分鐘，要求每次都確認
       if (res.ok) e.waitUntil(cache.put(e.request, res.clone()));
       return res;
     } catch (err) {
