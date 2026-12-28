@@ -259,21 +259,9 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 [data-view=butler] #toast { bottom: auto; top: 5rem; }
 
 @media (max-width: 59.99rem) { #notice:not([hidden]) ~ section header { padding-top: .75rem; } }
-/* 手機：一週是清單，待辦是今天大卡（電腦版不套用） */
+/* 手機：表單和鍵盤（電腦版不套用） */
 @media (max-width: 59.99rem) {
   #tagBar { display: none; }
-  #agenda .day { display: block; padding: 1rem 0 .5rem; }
-  #agenda .day h2 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: 700; }
-  #agenda .day:first-child h2 { color: var(--gold); }
-  #agenda .day > div { gap: 0; }
-  #agenda .event { display: flex; flex-direction: row; align-items: center; gap: .6rem; min-height: 3.1rem; padding: .35rem 0; border: 0; border-radius: 8px; background: none; font-size: 1.18rem; translate: none; }
-  #agenda .event time { flex: none; width: 3.2rem; font-size: 1rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-  #agenda .event b { flex: 1; min-width: 0; padding-left: .7rem; border-left: 4px solid var(--c); font-weight: 500; overflow-wrap: anywhere; }
-  #agenda .event small { display: none; }
-  #agenda .event em { font-size: .9rem; }
-  #agenda .done { width: 3.2rem; }
-  #agenda .todo .item { font-size: 1.18rem; }
-  #agenda > .quiet { padding: .9rem 0; }
   /* iOS 的日期欄有自己的最小寬度，會超出表單 */
   input:is([type=date], [type=time]) { display: block; min-width: 0; appearance: none; -webkit-appearance: none; }
   /* 鍵盤打開時：表單整個留在鍵盤上方，間距收緊，按鈕一直看得到 */
@@ -526,7 +514,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   #todos .todo:last-child { border: 0; }
   #todos .todo.urgent .slide { box-shadow: none; }
   #todos .done { justify-items: start; }
-  .bigToday { color-scheme: dark; --paper: #27323d; --line: #ffffff2e; --hover: #33414e; --ring: #fff; --soft: #c3ccd5; --primary: #9fb6cc; --accent: #c5d8ea; color: #fff; background: var(--paper); border-radius: 26px; padding: 1rem 1.1rem .5rem; margin: 0 -.4rem; }
+  .bigToday, #agenda .day { color-scheme: dark; --paper: #27323d; --line: #ffffff2e; --hover: #33414e; --ring: #fff; --soft: #c3ccd5; --primary: #9fb6cc; --accent: #c5d8ea; color: #fff; background: var(--paper); border-radius: 26px; }
+  .bigToday { padding: 1rem 1.1rem .5rem; margin: 0 -.4rem; }
   .bigToday h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 1.5rem; }
   .bigToday h2 span { font-size: 1rem; font-weight: 400; }
   .bigToday > p { padding: .5rem 0 .75rem; color: var(--soft); }
@@ -545,4 +534,79 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   nav a { align-content: center; gap: 0; padding: 0; border-radius: 99px; }
   nav a[aria-current] { color: light-dark(#27323d, #dbe7f3); background: light-dark(#dfe6ed, #39444f); }
   #add { position: absolute; top: -1px; left: calc(100% + .75rem); width: 4rem; height: 4rem; margin: 0; color: light-dark(#fff, #0d141b); background: light-dark(#27323d, #9fb6cc); box-shadow: 0 4px 18px #0003; }
+}
+/* 手機的一週頁：一天一張卡疊起來，後面的壓在前面的上面，越後面越深 */
+@media (max-width: 59.99rem) {
+  :root { --ease: cubic-bezier(.32,.72,0,1); }
+  #v-today { position: relative; padding-top: calc(env(safe-area-inset-top) + .75rem); }
+  #notice:not([hidden]) ~ :is(#v-today, #v-todos) { padding-top: .75rem; }
+  #v-today header, #notice:not([hidden]) ~ #v-today header { position: absolute; z-index: 1; right: 0; padding: .4rem 1.4rem 0; }
+  #v-today .gear { border: 0; background: #ffffff1c; color: #fff; }
+  #v-today .columns > :last-child { display: none; } /* 沒有日期的事在待辦頁 */
+  #agenda { min-width: 0; margin: 0 -.4rem; }
+  #agenda .day { display: block; position: relative; margin: -1.5rem 0 0; padding: 0 1.1rem 1.5rem; border: 0; box-shadow: 0 -1px 0 #ffffff24, 0 -8px 14px #0005; transition: background .35s; }
+  #agenda .day:not(.open) { --paper: color-mix(in srgb, #27323d, #0c1014 calc((var(--n) + 1) * 13%)); }
+  #agenda .day:first-child { margin-top: 0; box-shadow: none; }
+  #agenda .day:last-child { padding-bottom: 0; }
+  #agenda .day.open:last-child { padding-bottom: .5rem; }
+  #agenda .day h2 { display: block; margin: 0; }
+  .head { width: 100%; min-height: 3.6rem; display: flex; align-items: center; gap: .6rem; padding: 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; font-size: 1.05rem; }
+  .head:is(:hover, :active) { scale: 1; background: none; }
+  #agenda .head > b { flex: none; color: #fff; min-width: 1.75rem; font-size: 1.4rem; font-weight: 700; }
+  .head > small { flex: none; min-width: 2.6rem; font-size: .85rem; color: var(--soft); }
+  .head .sum { flex: 1; min-width: 0; display: flex; align-items: center; white-space: nowrap; } /* 字太長縮字，標籤留著 */
+  .head .sum span { overflow: hidden; text-overflow: ellipsis; }
+  .head .label { flex: none; }
+  .head .more { flex: none; font-size: .88rem; color: var(--soft); }
+  .head :is(.sum, .more) { transition: opacity .25s; }
+  .open > h2 > .head :is(.sum, .more) { opacity: 0; }
+  .today .more { margin-right: 2.9rem; }
+  .today:not(.open) .date, .today.open .head > b { display: none; }
+  .today.open .head > small { font-size: 1.5rem; font-weight: 700; color: #fff; }
+  .today .date { color: var(--soft); }
+  .fold { display: grid; grid-template: 0fr / minmax(0, 1fr); opacity: 0; transition: grid-template-rows .42s var(--ease), opacity .25s; }
+  .open > .fold { grid-template-rows: 1fr; opacity: 1; }
+  #agenda .fold > div { min-height: 0; overflow: hidden; display: block; }
+  .fold hr { margin: .35rem 0; border: 0; border-top: 1px solid var(--line); }
+  .fold summary { padding: .7rem 0; color: var(--soft); font-size: .95rem; }
+  .fold > div > .link { min-height: 2.75rem; }
+  .fold .quiet { padding: .25rem 0 1rem; }
+  #agenda .event { display: flex; flex-direction: row; align-items: center; gap: .6rem; min-height: 2.9rem; padding: .3rem 0; border: 0; border-radius: 8px; background: none; font-size: 1.1rem; translate: none; }
+  #agenda .event time { flex: none; width: 3.1rem; font-size: .95rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #agenda .event b { flex: 1; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+  #agenda .event em { flex: none; font-size: .88rem; }
+  #agenda :is(.event small, .todo small) { display: none; }
+  #agenda .todo { border: 0; }
+  #agenda .todo.urgent .slide { box-shadow: none; }
+  #agenda .done { width: 3.1rem; margin-right: .6rem; justify-items: start; }
+  #agenda .item { min-height: 2.9rem; padding-inline: 0; font-size: 1.1rem; }
+  #agenda .tags { display: inline-flex; margin: 0; }
+  .label, #agenda .tags i { display: inline-block; margin-left: .5rem; padding: 0 .45rem; border-radius: 7px; font-style: normal; font-weight: 400; font-size: .76rem; line-height: 1.3rem; vertical-align: .1em; color: color-mix(in srgb, var(--c) 55%, #fff); background: color-mix(in srgb, var(--c) 28%, transparent); }
+}
+/* 手機的動畫：都用同一條曲線，快進慢停 */
+@media (max-width: 59.99rem) {
+  /* 底部的選取框滑過去，不是跳過去 */
+  nav::before { content: ""; position: absolute; z-index: -1; inset: .3rem auto .3rem .3rem; width: calc((100% - .8rem) / 3); border-radius: 99px; background: light-dark(#dfe6ed, #39444f); translate: calc(var(--at, 0) * (100% + .1rem)); transition: translate .42s var(--ease), opacity .2s; }
+  [data-view=todos] nav { --at: 1; }
+  [data-view=calendar] nav { --at: 2; }
+  [data-view=settings] nav::before { opacity: 0; }
+  nav a[aria-current] { background: none; }
+  nav a { transition: color .25s; }
+  nav a svg { transition: scale .25s var(--ease); }
+  nav a:active svg { scale: .85; }
+  #add:active { scale: .9; }
+  /* 換到一週頁：卡片一張一張疊上來 */
+  .enter :is(.slot, .todo, #agenda > *) { animation: none; }
+  .enter #agenda > .day { animation: deal .45s var(--ease) backwards; animation-delay: calc(var(--n) * 35ms); }
+  @keyframes deal { from { opacity: 0; translate: 0 2rem; } }
+  /* 表單從下面滑上來，後面慢慢變暗 */
+  dialog { transition: translate .42s var(--ease), overlay .42s allow-discrete, display .42s allow-discrete; }
+  dialog::backdrop { opacity: 0; transition: opacity .3s, overlay .42s allow-discrete, display .42s allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style { dialog[open]::backdrop { opacity: 0; } }
+  /* 左右滑：跟著手指走，放手才滑出去或彈回來 */
+  .slide { transition: translate .32s var(--ease); }
+  [data-swipe]:not(.flung) > .slide { transition: none; }
+  #toast:not([hidden]) { animation: rise .35s var(--ease); }
+  @keyframes rise { from { opacity: 0; translate: -50% 1.5rem; } }
 }

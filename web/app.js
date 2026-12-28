@@ -21,7 +21,7 @@ const fullDate = day => midnight(day).toLocaleDateString(LOCALE, { month: 'long'
 let data = JSON.parse(localStorage.getItem('snapshot') || '{"todos":[],"events":[],"cals":[]}');
 data.todos.forEach(t => { t.tags ||= []; }); // 舊版存下的畫面沒有標籤
 let selected = ymd(new Date());
-let tagFilter = '';
+let tagFilter = '', openDay = ''; // openDay：手機一週頁展開的那一天，空的就是今天
 let lastDay = selected;
 // 手機的月曆只放四週，下面才看得到那天的詳情；這是第一列的星期日
 const sunday = day => addDays(day, -midnight(day).getDay());
@@ -88,6 +88,7 @@ function route() {
   const old = document.body.dataset.view, section = $('v-' + view);
   document.body.dataset.view = view;
   if (old && old !== view) {
+    if (!wide.matches) unfold('');
     slide(section, Math.sign(at(view) - at(old)), wide.matches && root.dataset.nav === 'side' ? 'y' : 'x');
     section.classList.add('enter'); // 清單一列一列出現；用完就拿掉，免得每次重畫都再播一次
     setTimeout(() => section.classList.remove('enter'), 700);
@@ -144,6 +145,7 @@ function bigToday(g) {
       tagFilter = tag === tagFilter ? '' : tag;
       render();
       $('todos').querySelector('.tile[aria-pressed=true]').focus({ preventScroll: true });
+      $('todos').querySelectorAll('ul').forEach(x => slide(x, .4, 'y'));
     } }, h('span', {}, icon ? svg : [...tag][0]), name, h('em', {}, String(count)));
   };
   const tags = tagNames().filter(tagged);
@@ -180,6 +182,47 @@ function agendaNodes(day, now) {
   ];
 }
 
+// 手機的一週頁：一天一張卡疊起來，沒事的日子沒有卡。一次展開一張
+function dayStack(today, now, g, dueOn, weekCard) {
+  const label = (name, c) => name && h('i', { className: 'label', style: color(c) }, name);
+  const calLabel = e => { const c = data.cals.find(x => x.id === e.cal); return c && !c.primary && label(calName(c), e.color); };
+  const startText = (e, day) => (e.allDay ? L('整天') : ymd(startOf(e)) < day ? '00:00' : hm(startOf(e)));
+  const row = (e, day) => {
+    const card = weekCard(e, day);
+    card.prepend(h('time', {}, startText(e, day)));
+    card.querySelector('b').append(calLabel(e) || '');
+    return card;
+  };
+  return Array.from({ length: 7 }, (_, n) => addDays(today, n)).map(day => {
+    const isToday = day === today, events = eventsOn(data.events, day), over = events.filter(e => isToday && endOf(e) <= now), left = events.filter(e => !over.includes(e));
+    return { day, isToday, over, left, todos: [...(isToday ? g.逾期 : []), ...dueOn(day)] };
+  }).filter(d => d.isToday || d.left.length || d.todos.length).map(({ day, isToday, over, left, todos }, n) => {
+    const [e] = left, [t] = todos, count = left.length + todos.length;
+    return h('section', { className: 'day' + (isToday ? ' today' : ''), style: `--n:${n}`, data: { day } },
+      h('h2', {}, h('button', { className: 'head', onclick: ev => unfold(ev.currentTarget.ariaExpanded === 'true' ? '' : day) },
+        h('b', {}, String(+day.slice(8))), h('small', {}, relDay(day, today)), isToday && h('span', { className: 'date' }, `${+day.slice(5, 7)}/${+day.slice(8)}`),
+        h('span', { className: 'sum' }, ...(e ? [h('span', {}, e.title), calLabel(e)] : t ? [h('span', {}, t.title), t.tags.length && label(tagLabel(t.tags[0]), tagColor(t.tags[0]))] : [L('今天沒有安排')]).filter(Boolean)),
+        h('span', { className: 'more' }, count > 1 ? L`還有 ${count - 1} 件` : e ? startText(e, day) : ''))),
+      h('div', { className: 'fold' }, h('div', {},
+        over.length && h('details', {}, h('summary', {}, L`已結束 ${over.length} 個行程`), ...over.map(x => row(x, day))),
+        ...left.map(x => row(x, day)),
+        left.length && todos.length && h('hr'),
+        todos.length && h('ul', {}, ...todos.map(x => todoRow(x, day))),
+        isToday && g.逾期.length && h('button', { className: 'link', onclick: ev => moveLate(g.逾期, ev.target) }, L('逾期的全部改到今天')),
+        !count && h('p', { className: 'quiet' }, L('今天沒有安排')))));
+  });
+}
+// 只換樣式、不重畫，展開和收起才有動畫
+function unfold(day) {
+  const cards = [...$('agenda').querySelectorAll('[data-day]')], on = cards.find(c => c.dataset.day === day) || cards[0];
+  openDay = day;
+  cards.forEach(c => {
+    c.classList.toggle('open', c === on);
+    c.querySelector('.fold').inert = c !== on;
+    c.querySelector('.head').ariaExpanded = String(c === on);
+  });
+}
+
 function render() {
   const now = new Date(), today = ymd(now);
 
@@ -187,20 +230,17 @@ function render() {
   const g = groupTodos(data.todos, today);
   const open = Object.values(g).slice(0, 5).flat(), dueOn = day => open.filter(t => t.due === day); // 用分好組的順序，急件在前
   const next = eventsOn(data.events, today).find(e => !e.allDay && startOf(e) > now);
-  // 手機是清單版：標題簡短，一行一件
   const phone = !wide.matches;
-  const dayName = day => `${day === today ? L('今天 ') : day === addDays(today, 1) ? L('明天 ') : ''}${+day.slice(5, 7)}/${+day.slice(8)}${EN ? ' ' : '（'}${WEEK[midnight(day).getDay()]}${EN ? '' : '）'}`;
-  const weekCard = (e, day) => {
-    const card = eventCard(e, day, day === today && endOf(e) <= now,
-      e === next ? L`${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && L('進行中'));
-    if (phone) card.prepend(h('time', {}, e.allDay ? L('整天') : ymd(startOf(e)) < day ? '00:00' : hm(startOf(e))));
-    return card;
-  };
-  $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
+  const weekCard = (e, day) => eventCard(e, day, day === today && endOf(e) <= now,
+    e === next ? L`${duration(Math.ceil((startOf(e) - now) / 60000))}後` : day === today && !e.allDay && startOf(e) <= now && endOf(e) > now && L('進行中'));
+  if (phone) {
+    $('agenda').replaceChildren(...dayStack(today, now, g, dueOn, weekCard));
+    unfold(openDay);
+  } else $('agenda').replaceChildren(...weekRows(today, day => eventsOn(data.events, day).length || dueOn(day).length).map(days => {
     const [day] = days, events = eventsOn(data.events, day), todos = dueOn(day), names = days.map(d => relDay(d, today));
     if (day !== today && !events.length && !todos.length) return h('p', { className: 'quiet' }, (days.length > 2 ? L`${names[0]}到${names.at(-1)}` : names.join(L('、'))) + L('，沒有行程'));
     return h('section', { className: 'day' },
-      phone ? h('h2', {}, dayName(day)) : h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
+      h('h2', {}, h('b', {}, String(+day.slice(8))), names[0]),
       h('div', {},
         ...events.map(e => weekCard(e, day)),
         !events.length && !todos.length && h('p', { className: 'quiet' }, L('沒有行程')),
@@ -304,7 +344,13 @@ function swipe(area, moving, right, left) {
     on = true; dx = mx;
     if (moving) { moving.style.translate = dx + 'px'; area.dataset.swipe = dx > 0 ? 'done' : 'later'; }
   };
-  area.ontouchend = () => { const d = dx; reset(); if (Math.abs(d) > 80) (d > 0 ? right : left)(); };
+  area.ontouchend = async () => {
+    const act = Math.abs(dx) > 80 && (dx > 0 ? right : left);
+    if (!act || !moving) { reset(); if (act) act(); return; }
+    area.classList.add('flung'); // 滑出去；沒成功就滑回來
+    moving.style.translate = dx > 0 ? '100%' : '-100%';
+    try { await act(); } finally { area.classList.remove('flung'); reset(); }
+  };
   area.ontouchcancel = reset;
 }
 
@@ -898,7 +944,7 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.23i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.24i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));

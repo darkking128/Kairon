@@ -24,6 +24,8 @@
   "全部改到今天": "Move all to today",
   "沒有待辦": "No tasks",
   "剩 {0} 件": "{0} left",
+  "還有 {0} 件": "{0} more",
+  "已結束 {0} 個行程": (...a) => `${a[0]} event${a[0] == 1 ? "" : "s"} ended`,
   "今天沒有要辦的事": "Nothing due today",
   "逾期的全部改到今天": "Move overdue to today",
   "按「新增」，輸入「週五交作業 #作業」試試看。": "Tap “Add” and write down something to do.",
