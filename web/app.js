@@ -944,9 +944,10 @@ function start() {
   renderChat();
   route();
   if (win) { $('mail').src = 'mail/index.html'; host('version').then(v => { $('version').textContent = 'Kairon ' + v; }); }
-  else $('version').textContent = 'Kairon v0.3.24i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
+  else $('version').textContent = 'Kairon v0.3.25i'; // 網頁版（iPhone）的版號，改 web\ 時最後一碼加一
   if (G.minutesLeft() > 0) refresh();
   else if (host && G.canRenew()) signIn(true);
+  else if (result === null && G.canRenew()) requestAnimationFrame(() => setTimeout(() => signIn(true))); // 先畫出上次的內容，再去 Google 換登入
   else if (host && !localStorage.getItem('account')) askLogin(L('登入 Google 後，這裡會有待辦和行事曆。'));
   else askLogin(result || (navigator.onLine ? L('請重新登入 Google。') : L('目前離線，顯示的是上次同步的內容。')));
   setInterval(tick, 20000);
@@ -987,13 +988,16 @@ if (win) {
     if (e.data.capture) openSheet(e.data.capture);
     else if ('unread' in e.data) $('unread').textContent = e.data.unread || '';
   });
-} else if (!host) navigator.serviceWorker?.register('sw.js');
+} else if (!host && navigator.serviceWorker) {
+  navigator.serviceWorker.onmessage = e => { if (e.data === 'updated') toast(L('有新版本。'), L('馬上更新'), () => location.reload()); };
+  navigator.serviceWorker.register('sw.js');
+  // 換登入會離開這一頁：剛打開就按了 ＋ 的話，回來時把表單再打開
+  addEventListener('pagehide', () => { if (sessionStorage.getItem('state') && sheet.open && !editing) sessionStorage.setItem('view', '#new'); });
+}
 const result = G.finishLogin();
 if (result === 'ok' && G.isDemo()) {
   clearDemo();
   location.reload();
-} else if (!host && result === null && G.minutesLeft() <= 0 && G.canRenew()) {
-  G.login(true);
 } else if (G.minutesLeft() > 0 || localStorage.getItem('account') || win && localStorage.getItem('mailOnly')) {
   start();
 } else {

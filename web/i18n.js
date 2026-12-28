@@ -356,6 +356,8 @@
   "信件": "Mail",
   "交代": "Ask",
   "重新整理": "Refresh",
+  "有新版本。": "A new version is ready.",
+  "馬上更新": "Update now",
   "設定": "Settings",
   "要辦的事": "To do",
   "寫一件要辦的事": "Write something to do",
