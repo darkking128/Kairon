@@ -513,8 +513,8 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
 }
 /* 手機的一週頁只剩齒輪，不要佔一大條 */
 @media (max-width: 59.99rem) { #v-today header { background: none; color: inherit; padding: env(safe-area-inset-top) var(--pad) 0; margin-bottom: 0; } }
-/* 手機先不放「交代」（要放回來：拿掉這段和 route() 的條件）。行事曆佔兩格，讓 ＋ 留在正中間 */
-@media (max-width: 59.99rem) { nav a[href="#butler"], #aiKeyRow { display: none; } nav a[href="#calendar"] { flex: 2; } }
+/* 手機先不放「交代」（要放回來：拿掉這段和 route() 的條件） */
+@media (max-width: 59.99rem) { nav a[href="#butler"], #aiKeyRow { display: none; } }
 /* 手機的待辦頁：今天的大卡固定用深色，淺色模式也一樣 */
 @media (max-width: 59.99rem) {
   :root { --paper: light-dark(#fff, #000); --card: light-dark(#fff, #1c1c1e); }
@@ -537,4 +537,12 @@ dialog .error { color: var(--alert); margin-bottom: .75rem; }
   .tile svg { width: 1.9rem; height: 1.9rem; stroke-width: 2; }
   .tile em { position: absolute; top: -.4rem; left: calc(50% + 1.1rem); min-width: 1.4rem; padding: 0 .35rem; line-height: 1.4rem; border-radius: 99px; background: #d92d20; color: #fff; font-style: normal; font-weight: 600; font-size: .8rem; }
   .tiles:not(:has(.tile:last-child[aria-pressed=true])) .tile[aria-pressed=false] { opacity: .45; }
+}
+/* 手機最下面那排：分頁是浮著的膠囊，＋ 是右邊的圓鈕 */
+@media (max-width: 59.99rem) {
+  :root { --low: max(.75rem, env(safe-area-inset-bottom)); --nav: calc(4.75rem + var(--low)); }
+  nav { inset: auto 5.75rem var(--low) 1rem; height: 4rem; padding: .3rem; gap: .1rem; align-items: stretch; border: 1px solid light-dark(#d5dade, #3a4048); border-radius: 99px; background: light-dark(#fff, #1f2327); box-shadow: 0 4px 18px #0003; }
+  nav a { align-content: center; gap: 0; padding: 0; border-radius: 99px; }
+  nav a[aria-current] { color: light-dark(#27323d, #dbe7f3); background: light-dark(#dfe6ed, #39444f); }
+  #add { position: absolute; top: -1px; left: calc(100% + .75rem); width: 4rem; height: 4rem; margin: 0; color: light-dark(#fff, #0d141b); background: light-dark(#27323d, #9fb6cc); box-shadow: 0 4px 18px #0003; }
 }
