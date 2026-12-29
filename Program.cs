@@ -10,6 +10,7 @@ static class Program
     [STAThread]
     static void Main()
     {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance); // .NET 預設不認得 Big5、GBK，不加的話這些信會變亂碼
         using var mutex = new Mutex(true, "LiteMail-" + Store.Hash(AppContext.BaseDirectory.ToLowerInvariant()), out var first);
         if (!first) { MessageBox.Show(Lang.T("Kairon 已經開著了（看一下右下角的系統匣）。", "Kairon is already running (check the system tray)."), "Kairon"); return; }
         ApplicationConfiguration.Initialize();
